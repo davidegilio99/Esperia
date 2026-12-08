@@ -116,6 +116,7 @@ details{margin-top:6px;color:var(--mut)}summary{cursor:pointer;color:var(--acc);
 <div id="rotate" style="display:none;position:fixed;inset:0;z-index:60;background:#140a06;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px">
  <div style="font-size:42px">⟳</div><b style="font-size:18px">Ruota il telefono in orizzontale</b>
  <span style="color:var(--mut)">Il gioco è pensato per lo schermo orizzontale. Puoi cambiarlo nelle Impostazioni.</span>
+ <button class="pri" id="rotLock" style="display:none" onclick="applyOrient(true)">Passa in orizzontale</button>
  <button onclick="settings.orient='auto';saveSet();checkRotate()">Gioca comunque in verticale</button></div>
 <div id="modal" class="modal" style="display:none"><div id="mbox"></div></div>
 
@@ -744,7 +745,7 @@ function openCredits(){
 const SET_KEY='regolith_settings'; let settings={music:.5, orient:'landscape'};
 try{ Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY))||{}); }catch(e){}
 function saveSet(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
-function checkRotate(){ const portrait=matchMedia('(orientation: portrait)').matches, touch=matchMedia('(pointer:coarse)').matches;
+function checkRotate(){ if($('rotLock')) $('rotLock').style.display = screen.orientation?.lock ? '' : 'none'; const portrait=matchMedia('(orientation: portrait)').matches, touch=matchMedia('(pointer:coarse)').matches;
  $('rotate').style.display = touch && settings.orient==='landscape' && portrait ? 'flex' : 'none'; }
 function applyOrient(fromClick){
  const o=settings.orient, so=screen.orientation;
@@ -764,6 +765,10 @@ function openSettings(){
 }
 addEventListener('resize', checkRotate);
 Music.setVolume(settings.music); applyOrient(false);
+// Il browser blocca l'orientamento solo dopo un tocco: al primo tocco si va a schermo intero e in orizzontale (Android).
+addEventListener('pointerdown', function first(){ removeEventListener('pointerdown', first, true);
+ if(settings.orient!=='auto' && matchMedia('(pointer:coarse)').matches) applyOrient(true); }, true);
+screen.orientation?.addEventListener?.('change', checkRotate);
 
 // ===== Sincronizzazione con l'account Claude: lo stesso salvataggio su ogni dispositivo =====
 const Cloud = { ref:null, state:'off', latest:null, lastUp:0, lastJson:'', busy:false,
