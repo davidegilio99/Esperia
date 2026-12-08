@@ -1,0 +1,10 @@
+{
+  // Configurazione per Cloudflare (Workers con file statici).
+  // Serve solo se Cloudflare esegue "npx wrangler deploy": il gioco non ha build.
+  "name": "esperia",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    "not_found_handling": "single-page-application"
+  }
+}

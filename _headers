@@ -1,0 +1,14 @@
+/models/*
+  Cache-Control: public, max-age=604800
+/tex/*
+  Cache-Control: public, max-age=604800
+/sprites/*
+  Cache-Control: public, max-age=604800
+/vendor/*
+  Cache-Control: public, max-age=2592000, immutable
+/*.wasm
+  Content-Type: application/wasm
+/index.html
+  Cache-Control: no-cache
+/js/*
+  Cache-Control: no-cache
