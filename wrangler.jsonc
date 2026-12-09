@@ -6,7 +6,7 @@
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/prototipo", "/prototipo/*"]
+    "run_worker_first": ["/api/*"]
   },
   "kv_namespaces": [
     { "binding": "G2", "id": "352be86eeeb348aa863235fae4e70c1d" }
