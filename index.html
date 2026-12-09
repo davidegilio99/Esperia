@@ -252,14 +252,14 @@ function bldIcon(b){ if(b.st!=='on') return null;
 function act(id){ const b=s.bld.find(b=>b.id===id); if(!b) return; const i=bldIcon(b); if(!i) return;
  if(i.a==='col') collect(id); else if(i.a==='fix') fixB(id); else if(i.a==='water') waterB(id); else maintB(id); }
 const queuedB = (k,id) => s.q.some(q=>q.k===k&&q.id===id);
-function fixB(id){ const b=s.bld.find(b=>b.id===id); if(!b||!b.fault||queuedB('fix',id)) return; const F=FLT[b.fault];
+function fixB(id){ wake(); const b=s.bld.find(b=>b.id===id); if(!b||!b.fault||queuedB('fix',id)) return; const F=FLT[b.fault];
  if(!canPay(F.c)) return toast('Per riparare serve: '+costTxt(F.c), 'bad'); pay(F.c); s.q.unshift({k:'fix',id,h:.3,p:0,cost:F.c}); renderUI(); }
-function waterB(id){ if(queuedB('water',id)) return; if(s.res.h2o<.5) return toast("Non c'è acqua per annaffiare.", 'bad'); s.q.unshift({k:'water',id,h:.12,p:0}); renderUI(); }
-function maintB(id){ if(queuedB('maint',id)) return; s.q.unshift({k:'maint',id,h:.25,p:0}); renderUI(); }
-function soilB(id,m){ if(queuedB('soil',id)) return; const c = m==='comp'?{compost:1}:{h2o:2}; if(!canPay(c)) return toast('Serve: '+costTxt(c), 'bad'); pay(c); s.q.push({k:'soil',id,h:.3,p:0,m,cost:c}); renderUI(); }
-function upgB(id,k){ const b=s.bld.find(b=>b.id===id); const U=(UPG[b?.t]||[]).find(u=>u.k===k); if(!U||b.up?.[k]||s.q.some(q=>q.k==='upg'&&q.id===id&&q.u===k)) return;
+function waterB(id){ wake(); if(queuedB('water',id)) return; if(s.res.h2o<.5) return toast("Non c'è acqua per annaffiare.", 'bad'); s.q.unshift({k:'water',id,h:.12,p:0}); renderUI(); }
+function maintB(id){ wake(); if(queuedB('maint',id)) return; s.q.unshift({k:'maint',id,h:.25,p:0}); renderUI(); }
+function soilB(id,m){ wake(); if(queuedB('soil',id)) return; const c = m==='comp'?{compost:1}:{h2o:2}; if(!canPay(c)) return toast('Serve: '+costTxt(c), 'bad'); pay(c); s.q.push({k:'soil',id,h:.3,p:0,m,cost:c}); renderUI(); }
+function upgB(id,k){ wake(); const b=s.bld.find(b=>b.id===id); const U=(UPG[b?.t]||[]).find(u=>u.k===k); if(!U||b.up?.[k]||s.q.some(q=>q.k==='upg'&&q.id===id&&q.u===k)) return;
  if(!canPay(U.c)) return toast('Serve: '+costTxt(U.c), 'bad'); pay(U.c); s.q.push({k:'upg',id,u:k,h:.5,p:0,cost:U.c}); renderUI(); }
-function restUp(){ const L=s.hab.rest||0, U=REST[L]; if(!U||s.q.some(q=>q.k==='rest')) return; if(!canPay(U.c)) return toast('Serve: '+costTxt(U.c), 'bad'); pay(U.c); s.q.push({k:'rest',id:0,h:.5,p:0,cost:U.c}); renderUI(); }
+function restUp(){ wake(); const L=s.hab.rest||0, U=REST[L]; if(!U||s.q.some(q=>q.k==='rest')) return; if(!canPay(U.c)) return toast('Serve: '+costTxt(U.c), 'bad'); pay(U.c); s.q.push({k:'rest',id:0,h:.5,p:0,cost:U.c}); renderUI(); }
 function sleepNow(){ if(!s.hab.sealed) return toast('Prima sigilla la cabina.', 'bad'); if(s.q.some(q=>q.k==='sleep')) return; s.q.unshift({k:'sleep',id:0,h:1,p:0}); renderUI(); }
 function newFault(){ const act=s.bld.filter(b=>b.fault).length; if(act>=2) return;
  const c=[]; for(const b of s.bld){ if(b.st!=='on'||b.fault) continue; for(const f in FLT) if(FLT[f].t.includes(b.t) && !(f==='dust'&&b.up?.brush)) c.push([b,f]); }
@@ -400,10 +400,11 @@ function tgt(q){
  if(q.k==='sv') return SHIP.door;
  return tgt(null);
 }
+function wake(){ const i=s.q.findIndex(q=>q.k==='sleep'); if(i<0) return; s.q.splice(i,1); s.wokeAt=s.t; toast("L'astronauta si alza dalla branda."); }
 function pay(c){ for(const k in c) if((s.res[k]||0) < c[k]) return false; for(const k in c) s.res[k]-=c[k]; return true; }
 function enqueue(k,id,h,cost){
  if(cost && !pay(cost)){ toast("Materiali insufficienti", 'bad'); return false; }
- s.q.push({k,id,h,p:0,cost:cost||null}); renderUI(); return true;
+ wake(); s.q.push({k,id,h,p:0,cost:cost||null}); renderUI(); return true;
 }
 function cancelTask(i){
  const q = s.q[i]; if(!q) return;
@@ -506,6 +507,7 @@ function step(dt, off){
  a.suit = clamp(a.suit, 0, 8); r.o2 = Math.max(0, r.o2);
  if(q && H.sealed && a.suit < 1.2 && !a.refill){ a.refill = true; log("Tuta quasi scarica: rientro alla base per ricaricarla."); }
  if(a.refill && a.suit > 7.6) a.refill = false;
+ if(a.refill && inside && r.o2 <= 0 && a.suit > 1){ a.refill = false; notify("Niente ossigeno di scorta per ricaricare la tuta: esce con quello che ha. Serve l'elettrolizzatore o il MOXIE!", 'bad'); }
  r.o2 += .004*on('green')*dt + .008*on('algae')*dt;
  // i macchinari riempiono i loro serbatoi
  for(const b of s.bld){ const O=OUT[b.t]; if(!O || b.st!=='on' || !b.pw) continue;
@@ -808,7 +810,7 @@ function renderInfo(){
   if(!H.sealed) h+=`<button class="${s.f.scanned?'pri':''}" ${queued('seal')||s.res.m<2||s.res.e<1?'disabled':''} onclick="enqueue('seal',0,1.5,{m:2,e:1})">Sigilla la cabina (2 metallo, 1 elettronica)</button>`;
   if(H.sealed&&!H.ins) h+=`<button ${queued('ins')||s.res.m<insC.m?'disabled':''} onclick='enqueue("ins",0,4,${JSON.stringify(insC)})'>Copri di regolite (${insC.m} metallo${s.f.chute?' + paracadute':''})</button>`;
   if(H.sealed){ const L=H.rest||0, U=REST[L], a=s.a;
-   h+=`</div><h3 style="margin-top:12px">Zona riposo</h3>${bar('Forze',a.en??100)}<p style="color:var(--mut);font-size:12px;margin:2px 0">${L?'Arredata: '+REST.slice(0,L).map(x=>x.n.toLowerCase()).join(', ')+'.':'Una branda di emergenza e il ronzio dei macchinari.'} Di notte l'astronauta dorme da solo.</p><div class="row"><button ${s.q.some(q=>q.k==='sleep')?'disabled':''} onclick="sleepNow()">💤 Riposa ora</button>${U?`<button ${s.q.some(q=>q.k==='rest')||!canPay(U.c)?'disabled':''} title="${U.d}" onclick="restUp()">${U.n} (${costTxt(U.c)})</button>`:''}</div><div class="row">`; }
+   h+=`</div><h3 style="margin-top:12px">Zona riposo</h3>${bar('Forze',a.en??100)}<p style="color:var(--mut);font-size:12px;margin:2px 0">${L?'Arredata: '+REST.slice(0,L).map(x=>x.n.toLowerCase()).join(', ')+'.':'Una branda di emergenza e il ronzio dei macchinari.'} Di notte dorme da solo; un tuo ordine lo sveglia.</p><div class="row">${s.q.some(q=>q.k==='sleep')?`<button class="pri" onclick="wake();renderUI()">☀️ Sveglialo</button>`:`<button onclick="sleepNow()">💤 Riposa ora</button>`}${U?`<button ${s.q.some(q=>q.k==='rest')||!canPay(U.c)?'disabled':''} title="${U.d}" onclick="restUp()">${U.n} (${costTxt(U.c)})</button>`:''}</div><div class="row">`; }
   h+=`</div><h3 style="margin-top:12px">Da recuperare in cabina</h3><div class="row">`+salvBtns('cab',queued)+`</div>`;
   h+=`<details><summary>Come funziona davvero</summary><p>Senza pressione il corpo non regge: sotto circa il 6% della pressione terrestre (limite di Armstrong) i liquidi del corpo bollono. Nelle navette la cabina dell'equipaggio è un recipiente a pressione separato dal resto dello scafo: per questo può restare intera anche se la nave si spezza. Gli impianti stanno fuori, in contenitori isolati e scaldati; aria e acqua passano dalle valvole e dai portelli già esistenti. Uno strato di regolite isola dal freddo (−80 °C di notte) e scherma dalle radiazioni.</p></details>`;
  } else if(sel.k==='rear'){
@@ -911,13 +913,13 @@ function spotNear(t){ const D=DEF[t], w=D.w||1, d=D.d||1, c=SHIP.door; let best=
 function collect(id){ const b=s.bld.find(b=>b.id===id); if(!b || b.st!=='on') return;
  if(s.q.some(q=>q.k==='col'&&q.id===id)) return;
  if(b.t==='green' ? !b.ready : !((b.buf||0)>.05)) return toast("Ancora niente da raccogliere.");
- s.q.unshift({k:'col',id,h:.18,p:0}); renderUI(); }
+ wake(); s.q.unshift({k:'col',id,h:.18,p:0}); renderUI(); }
 // fine guida: quando non ha ordini, l'astronauta si arrangia
 function autoJob(){
  if(s.tut < TUT.length || !s.auto || s.dead) return;
  const a=s.a; if(!s.hab.sealed) return;
  if(a.suit < 2.5) return;   // prima la tuta
- if(a.en<15 || (night() && a.en<80)){ s.q.push({k:'sleep',id:0,h:1,p:0}); return; }
+ if(a.en<15 || (night() && a.en<80 && s.t-(s.wokeAt??-99)>3)){ s.q.push({k:'sleep',id:0,h:1,p:0}); return; }
  const near = f => { let best=null, bd=1e9; for(const b of s.bld){ if(b.st!=='on'||!f(b)) continue; const dd=Math.hypot(b.x-a.x,b.y-a.y); if(dd<bd){ bd=dd; best=b; } } return best; };
  let b = near(b=>b.fault && canPay(FLT[b.fault].c)); if(b){ pay(FLT[b.fault].c); s.q.push({k:'fix',id:b.id,h:.3,p:0,cost:FLT[b.fault].c}); return; }
  b = near(b=>b.t==='green' && (b.wet??100)<30 && !b.ready && s.res.h2o>=.5); if(b){ s.q.push({k:'water',id:b.id,h:.12,p:0}); return; }
