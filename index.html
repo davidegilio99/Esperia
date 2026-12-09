@@ -441,6 +441,10 @@ function step(dt, off){
   }
  }
 
+ // Morale: casa calda, cibo fresco della serra, aria buona e salute lo tengono su
+ { const T = 55 + (has('green')?12:0) + (s.stat?.harv?5:0) + (has('algae')?4:0) + (H.sealed ? (H.temp>15?10:-8) : -12)
+   - (a.hp<50?20:0) - (H.co2>2?15:0) - (r.food<5?20:0) - (r.h2o<3?15:0) - (s.storm.on?6:0) - (s.waste>15?8:0);
+   s.mood = s.mood==null ? 60 : s.mood + (clamp(T,0,100)-s.mood)*Math.min(1,dt*.08); }
  // Rifiuti
  s.waste = Math.max(0, s.waste + dt/SOL - (on('recy') ? 2*dt/SOL : 0));
 
@@ -643,6 +647,7 @@ function renderUI(){
  const cap = 8 + 12*count('battery');
  setH('top', `<div id="clock">Sol ${Math.floor(s.t/SOL)+1} · ${String(Math.floor(h)).padStart(2,'0')}:${String(Math.floor(h%1*60)).padStart(2,'0')}<small>${s.storm.on?'🌪 tempesta':sunF()>0?'☀ '+Math.round(outT())+'°C':'☾ '+Math.round(outT())+'°C'}</small></div>`
  + chip('Salute',Math.round(a.hp)+'%',a.hp<35?'bad':a.hp<70?'warn':'')
+ + chip('Morale',Math.round(s.mood??60)+'%',(s.mood??60)<30?'bad':(s.mood??60)<50?'warn':'')
  + chip('Tuta',fmtH(a.suit),!s.inside&&a.suit<2?'bad':'')
  + chip('O₂',r.o2.toFixed(1)+' kg',r.o2<2?'bad':'')
  + chip('Acqua',r.h2o.toFixed(1)+' L',r.h2o<3?'bad':r.h2o<6?'warn':'')
@@ -863,6 +868,7 @@ function openSettings(){
  <p style="color:var(--mut);font-size:12px">Installato come app, il gioco si apre già in orizzontale. Su iPhone il blocco della rotazione non esiste: se il telefono è in verticale compare l'invito a ruotarlo.</p>
  <p style="margin-top:14px"><b>Salvataggio</b></p><p style="font-size:13px">${Cloud.state==='on' ? `☁️ Sincronizzato con il tuo account Claude (ultimo invio ${Cloud.when()}). Apri il gioco da Claude su un altro dispositivo per continuare la stessa partita.` : Cloud.state==='wait' ? 'Collegamento all\'account in corso…' : Cloud.state==='err' ? '⚠️ Sincronizzazione non riuscita: la partita resta salvata su questo dispositivo.' : 'Solo su questo dispositivo: apri il gioco da Claude con il tuo account per sincronizzarlo.'}</p>
  ${Cloud.ref ? `<div class="row"><button onclick="Cloud.push(true).then(()=>openSettings())">Sincronizza ora</button></div>` : ''}
+ <p style="margin-top:14px"><b>Occhiali Even G2</b></p>${G2.html()}
  <div class="row" style="margin-top:12px"><button onclick="document.documentElement.requestFullscreen?.().catch(()=>{})">Schermo intero</button><button class="pri" onclick="closeModal()">Chiudi</button></div>`);
 }
 addEventListener('resize', checkRotate);
@@ -871,6 +877,31 @@ Music.setVolume(settings.music); applyOrient(false);
 addEventListener('pointerdown', function first(){ removeEventListener('pointerdown', first, true);
  if(settings.orient!=='auto' && matchMedia('(pointer:coarse)').matches) applyOrient(true); }, true);
 screen.orientation?.addEventListener?.('change', checkRotate);
+
+// ===== Occhiali Even G2: lo stato della base nella Dashboard degli occhiali =====
+// Il gioco manda un'istantanea con valori e velocità di consumo; il server (worker.js) ne ricava la stima aggiornata quando il telefono la chiede.
+const G2 = { last:0, ok:null,
+ avail(){ return !window.claude && location.protocol==='https:'; },
+ newCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c=''; const r=crypto.getRandomValues(new Uint8Array(6)); for(const x of r) c+=A[x%A.length]; settings.g2=c; saveSet(); this.push(true).then(()=>openSettings()); },
+ off(){ delete settings.g2; saveSet(); openSettings(); },
+ html(){ if(!this.avail()) return `<p style="font-size:13px;color:var(--mut)">Funziona dalla versione del gioco pubblicata su Cloudflare (non da Claude).</p>`;
+  if(!settings.g2) return `<p style="font-size:13px">Vedi acqua, cibo, morale e cose da raccogliere direttamente negli occhiali, come widget della Dashboard.</p><div class="row"><button class="pri" onclick="G2.newCode()">Collega gli occhiali</button></div>`;
+  return `<p style="font-size:13px">Codice da inserire nell'app <b>Esperia</b> degli occhiali:</p><div style="font:700 28px/1.2 ui-monospace,monospace;letter-spacing:.2em;margin:4px 0 8px;color:var(--acc)">${settings.g2}</div>
+  <p style="font-size:12px;color:var(--mut)">${this.ok===false?'⚠️ Ultimo invio non riuscito. ':this.last?'Ultimo invio '+new Date(this.last).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+'. ':''}Il gioco aggiorna gli occhiali ogni pochi minuti mentre è aperto; quando è chiuso il widget mostra una stima.</p>
+  <div class="row"><button onclick="G2.push(true).then(()=>openSettings())">Invia ora</button><button onclick="G2.off()">Scollega</button></div>`; },
+ snap(){ const r=s.res, gh=SPEED/(HR*1000), now=Date.now(), items=[];
+  for(const b of s.bld){ if(b.st!=='on') continue;
+   if(b.t==='green') items.push({n:'Serra',k:'serra',ready:!!b.ready,at:b.ready?0:now+Math.max(0,cropCyc()-(b.g||0))/gh});
+   else if(OUT[b.t]){ const O=OUT[b.t]; items.push({n:DEF[b.t].n.split(' ')[0],k:{h2o:'acqua',o2:'ossigeno',food:'cibo'}[O.r],b:+(b.buf||0).toFixed(2),c:O.cap,f:b.pw?O.cap/(O.sec*1000)*SPEED:0}); } }
+  const d=deadlines()[0];
+  return {v:1,t:now,gh,sol:Math.floor(s.t/SOL)+1,h:solHour(),dead:!!s.dead,hp:Math.round(s.a.hp),mood:Math.round(s.mood??60),suit:+s.a.suit.toFixed(1),inside:!!s.inside,
+   o2:+r.o2.toFixed(1),h2o:+r.h2o.toFixed(1),food:+r.food.toFixed(1),bat:+r.bat.toFixed(1),cap:8+12*count('battery'),
+   rt:{o2:s.rt.o2||0,h2o:s.rt.h2o||0,food:s.rt.food||0},task:s.q[0]?taskName(s.q[0]):(s.inside?'Al riparo nella base':'In attesa'),
+   warn:d&&d.h<SOL?d.n+' tra '+fmtH(d.h):'',items}; },
+ async push(force){ if(!settings.g2 || !this.avail() || !s) return; if(!force && Date.now()-this.last<180000) return;
+  this.last=Date.now();
+  try{ const r=await fetch('api/g2/push',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:settings.g2,snap:this.snap()}),keepalive:true}); this.ok=r.ok; }
+  catch(e){ this.ok=false; } } };
 
 // ===== Sincronizzazione con l'account Claude: lo stesso salvataggio su ogni dispositivo =====
 const Cloud = { ref:null, state:'off', latest:null, lastUp:0, lastJson:'', busy:false,
@@ -907,10 +938,10 @@ function frame(now){
 renderUI(); openMenu();
 requestAnimationFrame(frame);
 setInterval(() => { if(document.hidden) advance(); renderUI(); }, 500);
-setInterval(()=>{ save(); if(!document.hidden) Cloud.push(false); }, 3000);
-document.addEventListener('visibilitychange', () => { if(document.hidden){ save(); Cloud.push(true); } else { if(!Cloud.apply(Cloud.latest)) advance(); } });
+setInterval(()=>{ save(); if(!document.hidden){ Cloud.push(false); G2.push(false); } }, 3000);
+document.addEventListener('visibilitychange', () => { if(document.hidden){ save(); Cloud.push(true); G2.push(true); } else { if(!Cloud.apply(Cloud.latest)) advance(); } });
 setTimeout(()=>Cloud.init(), 0);
-addEventListener('pagehide', ()=>{ save(); Cloud.push(true); });
+addEventListener('pagehide', ()=>{ save(); Cloud.push(true); G2.push(true); });
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 <script type="module" src="js/view3d.js"></script>
