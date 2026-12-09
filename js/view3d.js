@@ -637,9 +637,14 @@ function sync(s){
 }
 
 // ---------- API ----------
-function resize(){ const w=innerWidth, h=innerHeight; renderer.setSize(w,h,false); cv.style.width=w+'px'; cv.style.height=h+'px';
+let lastWH='';
+function resize(){ const w=innerWidth, h=innerHeight; if(w+'x'+h===lastWH) return; lastWH=w+'x'+h; renderer.setSize(w,h,false); cv.style.width=w+'px'; cv.style.height=h+'px';
  composer.setSize(w,h); composer.setPixelRatio(Math.min(2, devicePixelRatio||1)); const a=w/h; cam.left=-viewH*a/2; cam.right=viewH*a/2; cam.top=viewH/2; cam.bottom=-viewH/2; cam.updateProjectionMatrix(); }
 addEventListener('resize', resize);
+// iPhone: dopo una rotazione le misure arrivano in ritardo, si ricontrolla un paio di volte
+addEventListener('orientationchange', () => { setTimeout(resize, 150); setTimeout(resize, 600); });
+window.visualViewport?.addEventListener('resize', resize);
+new ResizeObserver(() => resize()).observe(document.documentElement);
 const ray=new THREE.Raycaster(), plane=new THREE.Plane(new THREE.Vector3(0,1,0),0), tmp=new THREE.Vector3();
 function placeCam(){ cam.position.copy(target).add(OFF); cam.lookAt(target); cam.updateMatrixWorld(); }
 V.pickShip = (sx,sy) => { placeCam(); ray.setFromCamera(new THREE.Vector2(sx/innerWidth*2-1, -(sy/innerHeight)*2+1), cam);
