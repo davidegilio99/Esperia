@@ -33,8 +33,18 @@ Il file `_headers` imposta la cache per modelli, texture e librerie.
 
 ## Prototipo e occhiali
 
-- `/prototipo/` è la versione guidata del gioco (ramo `prototipo-guidato`); si aggiorna con `tools/sync-prototipo.sh`.
+- La versione guidata (ex `/prototipo/`) ora è il gioco principale; il vecchio indirizzo `/prototipo/` reindirizza alla home.
 - `worker.js` serve i file e una piccola API per gli occhiali Even Realities G2 (dati in Cloudflare KV, binding `G2`). L'app per gli occhiali è in `g2app/`.
+
+## Gestione della base
+
+- **Rottami → componenti**: oltre a metallo ed elettronica, i rottami danno tubi, LED, filtri e imbottitura; il riciclo dà compost.
+- **Serra**: umidità (va annaffiata, 0,5 L) e fertilità (cala a ogni raccolto; si ripristina con compost o lavando la regolite).
+- **Macchine dell'acqua e dell'ossigeno**: si usurano e rendono meno; la manutenzione le riporta al 100%.
+- **Migliorie** con i componenti: irrigazione a goccia, luci LED, letti nuovi, filtri/elettrodi, serbatoi più grandi, spazzole per i pannelli.
+- **Zona riposo**: le forze dell'astronauta calano lavorando; dorme in cabina (di notte da solo). Cuccetta, luce calda e pannelli fonoassorbenti migliorano sonno e morale.
+- **Imprevisti** ogni 3-7 minuti: perdite, elettrodi bruciati, polvere, crepe nella cupola, corto circuiti, ventole inceppate. Si riparano con un tocco sull'icona 🔧.
+- **Autonomia**: dorme se stanco, ripara, annaffia, raccoglie, concima, fa manutenzione e di giorno va a recuperare rottami.
 
 ## Salvataggi
 

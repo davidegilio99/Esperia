@@ -66,6 +66,14 @@ details{margin-top:6px;color:var(--mut)}summary{cursor:pointer;color:var(--acc);
 .bitem.lock{opacity:.45}
 .log{font-size:12px;padding:3px 0;border-bottom:1px solid var(--line)}.log span{color:var(--mut);margin-right:6px}
 #hint{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);padding:6px 12px;display:none}
+#guide{position:absolute;top:58px;left:50%;transform:translateX(-50%);width:min(430px,60vw);padding:9px 12px;display:none;border-color:rgba(232,130,58,.55);box-shadow:0 0 0 1px rgba(232,130,58,.15),0 8px 24px rgba(0,0,0,.4);z-index:15}
+#guide .gs{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);display:flex;justify-content:space-between;gap:8px}
+#guide b{display:block;font-size:14.5px;margin:2px 0 3px}#guide p{margin:0;color:#c3c9d1;font-size:12.5px}
+#guide .gp{height:3px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:7px;overflow:hidden}#guide .gp div{height:100%;background:var(--acc)}
+#guide .gs button{padding:1px 8px;font-size:10.5px;letter-spacing:0;text-transform:none;border-color:rgba(232,130,58,.5)}
+#guide.flash{animation:gflash .9s ease-out}@keyframes gflash{0%{transform:translateX(-50%) scale(1.06);background:rgba(232,130,58,.35)}100%{transform:translateX(-50%) scale(1)}}
+.glow{animation:glow 1.3s ease-in-out infinite;border-color:#f0a060!important}@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(240,160,96,0)}50%{box-shadow:0 0 0 4px rgba(240,160,96,.45)}}
+.bitem.glow{border-radius:8px;padding-left:8px;padding-right:8px;background:rgba(232,130,58,.1)}
 .mobtog{display:none}
 @media (max-width:820px){
  .side{display:none;top:auto;bottom:56px;left:8px!important;right:8px!important;width:auto!important;max-height:46%}
@@ -91,6 +99,7 @@ details{margin-top:6px;color:var(--mut)}summary{cursor:pointer;color:var(--acc);
  details p{font-size:11px}
  #toasts{top:38px;left:auto;right:8px;transform:none;max-width:50vw}.toast{padding:5px 10px;font-size:11.5px}
  #hint{bottom:8px;font-size:11px}
+ #guide{top:38px;left:96px;transform:none;width:min(300px,40vw);padding:5px 8px}#guide b{font-size:12px;margin:1px 0}#guide p{font-size:10.5px;line-height:1.3}#guide .gs{font-size:9px}#guide .gp{margin-top:4px}#guide.flash{animation:none}
  .modal>div{max-height:92vh;padding:12px 16px;width:min(640px,86vw)}.modal h2{font-size:15px;margin-bottom:4px}.modal p{margin:5px 0}
  .bitem{padding:5px 0}
 }
@@ -101,7 +110,7 @@ details{margin-top:6px;color:var(--mut)}summary{cursor:pointer;color:var(--acc);
 <div id="loading" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#140a06;color:#8c95a1;z-index:40">Caricamento…</div>
 <div id="menu"></div>
 <div id="top" class="panel"></div>
-<div id="left" class="panel side"><button class="dclose" onclick="tog('left')">✕</button><h3>Scadenze vitali</h3><div id="dl"></div><h3 style="margin-top:12px">Priorità di sopravvivenza</h3><ol id="obj"></ol></div>
+<div id="left" class="panel side"><button class="dclose" onclick="tog('left')">✕</button><h3>Scadenze vitali</h3><div id="dl"></div><h3 style="margin-top:12px">Magazzino</h3><div id="store"></div><h3 style="margin-top:12px">Priorità di sopravvivenza</h3><ol id="obj"></ol></div>
 <div id="right" class="panel side"><button class="dclose" onclick="tog('right')">✕</button><h3>Attività dell'astronauta</h3><div id="tasks"></div><div id="info"></div></div>
 <div id="bottom" class="panel">
  <button class="mobtog" onclick="tog('left')">Stato</button>
@@ -112,6 +121,7 @@ details{margin-top:6px;color:var(--mut)}summary{cursor:pointer;color:var(--acc);
  <button class="mobtog" onclick="tog('right')">Attività</button>
 </div>
 <div id="hint" class="panel"></div>
+<div id="guide" class="panel"></div>
 <div id="toasts"></div>
 <div id="rotate" style="display:none;position:fixed;inset:0;z-index:60;background:#140a06;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px">
  <div style="font-size:42px">⟳</div><b style="font-size:18px">Ruota il telefono in orizzontale</b>
@@ -128,7 +138,9 @@ const SOL = 24.66;                     // ore in un sol
 const HR = 7200 / SOL;                 // secondi reali per ora di gioco (1 sol = 2 h reali)
 const SPEED = +(new URLSearchParams(location.search).get('speed') || 1);
 const N = 44, TW = 64, TH = 32, OX = N * TW / 2, OY = 40;
-const KEY = 'regolith_v1';
+const KEY = 'esperia_proto_v1';
+const WORK = 24;                       // il lavoro dell'astronauta corre 24 volte più veloce dell'orologio: 1 h di lavoro ≈ 15 s reali
+const RS = sec => sec/HR;              // secondi reali -> ore di gioco
 const $ = id => document.getElementById(id);
 
 // ===== Definizioni =====
@@ -157,16 +169,79 @@ const DEF = {
  mof:{n:"Estrattore d'acqua MOF",m:3,e:2,h:2,kw:.2,req:'scanned',
   s:"Cattura le poche tracce di vapore dell'aria marziana e le rilascia scaldandosi al sole.",
   r:"Materiali porosi (zeoliti o MOF-303) assorbono vapore di notte; di giorno il sole li scalda e il vapore si raccoglie. È la tecnica dei generatori atmosferici di oggi. Su Marte l'aria è secchissima: resa bassa ma gratuita."},
- drill:{n:"Trivella per ghiaccio",m:6,e:3,h:5,kw:1.5,req:'mof',
+ drill:{n:"Trivella per ghiaccio",m:6,e:3,h:3,kw:1.5,req:'mof',
   s:"Scava il terreno ghiacciato e scioglie il ghiaccio: molta acqua, molta energia.",
   r:"In molte zone di Marte c'è ghiaccio d'acqua mescolato alla regolite sotto la superficie. Si scava, si scalda in un contenitore chiuso e il vapore si condensa."},
- green:{n:"Serra idroponica",w:2,d:2,m:8,e:4,h:6,kw:.9,req:'recy',
+ green:{n:"Serra idroponica",w:2,d:2,m:5,e:3,h:3,kw:.9,req:'cond',
   s:"Coltiva cibo con LED e acqua nutritiva. Produce anche un po' di ossigeno e assorbe CO₂.",
   r:"Coltura senza terra su argilla espansa o lana di roccia, LED rossi e blu, aria ricca di CO₂ (come Veggie e l'Advanced Plant Habitat della NASA). La regolite non si usa subito: contiene perclorati tossici e va lavata. Le piante traspirano: il condensatore recupera quell'acqua."},
  algae:{n:"Bioreattore di alghe",m:3,e:2,h:2,kw:.15,req:'green',
   s:"Alghe che trasformano CO₂ in ossigeno e proteine.",
   r:"Chlorella e spirulina in tubi trasparenti illuminati: crescono in fretta e sono commestibili. L'ESA le studia nel progetto MELiSSA."},
 };
+// produzione da raccogliere: la macchina riempie il suo serbatoio, l'astronauta passa a svuotarlo
+const OUT = {
+ cond:{r:'h2o',cap:2,  sec:70, ic:'💧',col:'#5cb8ff',u:"L d'acqua"},
+ recy:{r:'h2o',cap:2,  sec:80, ic:'💧',col:'#5cb8ff',u:"L d'acqua"},
+ mof: {r:'h2o',cap:1.5,sec:110,ic:'💧',col:'#5cb8ff',u:"L d'acqua",sun:true},
+ drill:{r:'h2o',cap:4, sec:80, ic:'🧊',col:'#9ad8ff',u:"L d'acqua"},
+ elec:{r:'o2', cap:1.5,sec:80, ic:'🫧',col:'#d8f0ff',u:"kg di O₂"},
+ moxie:{r:'o2',cap:2,  sec:90, ic:'🫧',col:'#d8f0ff',u:"kg di O₂"},
+ algae:{r:'food',cap:2,sec:120,ic:'🌿',col:'#8fe070',u:"razioni"},
+};
+const cropCyc = () => RS(s?.seeds ? 150 : 110);   // la serra matura in 2-3 minuti reali
+const cropYield = () => s.seeds ? 8 : 4;
+function readyOut(b){ if(b.st!=='on') return null;
+ if(b.t==='green') return b.ready ? {ic:s.seeds?'🥔':'🥬', col:'#9fdc5a'} : null;
+ const O=OUT[b.t]; return O && (b.buf||0) >= capOf(b)*.5 ? O : null; }
+// ===== Gestione della base: componenti, usura, guasti, migliorie =====
+const COMP = [['tubi','🔩','Tubi e raccordi'],['led','💡','LED'],['filtri','🧽','Filtri'],['imbott','🛏️','Imbottitura'],['compost','🪱','Compost']];
+const DROP = {plate:[['tubi',.45]],panel:[['led',.55]],crate:[['imbott',.8]],tank:[['tubi',.6]],water:[['filtri',.8]],batt:[['led',.35]],seeds:[['filtri',.5]]};
+const WATERM = ['cond','recy','mof','drill'], O2M = ['elec','moxie'];
+const UPG_W = [{k:'filt',n:'Filtro nuovo',d:'+40% di produzione e si consuma più piano.',c:{filtri:1,m:1}},{k:'tank',n:'Serbatoio più grande',d:'Contiene il 50% in più.',c:{tubi:1,m:2}}];
+const UPG = {green:[{k:'drip',n:'Irrigazione a goccia',d:"Si annaffia da sola usando l'acqua di scorta.",c:{tubi:2,m:2}},{k:'led',n:'Luci LED di crescita',d:'Le piante crescono il 40% più in fretta.',c:{led:2,e:1}},{k:'beds',n:'Letti di coltura nuovi',d:'La terra si impoverisce la metà e il raccolto sale del 20%.',c:{m:3,filtri:1}}],
+ cond:UPG_W, recy:UPG_W, mof:UPG_W, drill:UPG_W,
+ elec:[{k:'filt',n:'Elettrodi nuovi',d:"+40% di ossigeno e si consumano più piano.",c:{filtri:1,e:1}},UPG_W[1]], moxie:[{k:'filt',n:'Elettrodi nuovi',d:"+40% di ossigeno e si consumano più piano.",c:{filtri:1,e:1}},UPG_W[1]],
+ solar:[{k:'brush',n:'Spazzole antipolvere',d:'Il pannello non si copre più di polvere.',c:{m:1,tubi:1}}]};
+const REST = [{n:'Cuccetta imbottita',d:'Dorme meglio: recupera le forze più in fretta.',c:{imbott:1,m:1}},{n:'Luce calda',d:'Una luce gialla al posto dei LED di emergenza: più morale.',c:{led:1}},{n:'Pannelli fonoassorbenti',d:'Niente più ronzio dei macchinari: sonno profondo.',c:{imbott:2,m:2}}];
+const FLT = {leak:{n:'Perdita da un tubo',t:WATERM,c:{m:1},d:"Il serbatoio perde: la macchina è ferma."},
+ elect:{n:'Elettrodo bruciato',t:O2M,c:{e:1},d:"Niente ossigeno finché non si cambia."},
+ dust:{n:'Pannello impolverato',t:['solar'],c:{},d:"Rende un terzo. Basta spazzolarlo."},
+ crack:{n:'Crepa nella cupola',t:['green'],c:{m:2},d:"La terra si secca in fretta e le piante non crescono."},
+ short:{n:'Corto circuito',t:['battery'],c:{e:1},d:"La batteria si scarica da sola."},
+ fan:{n:'Ventola inceppata',t:['cdra'],c:{m:1},d:"La CO₂ non viene più filtrata."}};
+const BLDQ = ['build','col','water','soil','maint','fix','upg'];
+const broken = b => b.fault==='leak'||b.fault==='elect'||b.fault==='fan';
+const worn = b => (WATERM.includes(b.t)||O2M.includes(b.t)) && b.st==='on';
+const effF = b => worn(b) ? (.4+.6*(b.eff??100)/100)*(b.up?.filt?1.4:1) : 1;
+const capOf = b => OUT[b.t].cap*(b.up?.tank?1.5:1);
+const costTxt = c => Object.entries(c).map(([k,v])=>v+' '+RES_N[k]).join(', ') || 'gratis';
+const canPay = c => Object.keys(c).every(k=>(s.res[k]||0)>=c[k]);
+const night = () => sunF()<=0;
+// l'icona sopra l'edificio: guasto > sete > raccolto > manutenzione
+function bldIcon(b){ if(b.st!=='on') return null;
+ if(b.fault) return {ic:'🔧',col:'#ff6a4a',a:'fix'};
+ if(b.t==='green' && (b.wet??100)<30 && !b.ready) return {ic:'🚿',col:'#7fd0ff',a:'water'};
+ const r=readyOut(b); if(r) return {...r,a:'col'};
+ if(worn(b) && (b.eff??100)<50) return {ic:'⚙️',col:'#e6b34a',a:'maint'};
+ return null; }
+function act(id){ const b=s.bld.find(b=>b.id===id); if(!b) return; const i=bldIcon(b); if(!i) return;
+ if(i.a==='col') collect(id); else if(i.a==='fix') fixB(id); else if(i.a==='water') waterB(id); else maintB(id); }
+const queuedB = (k,id) => s.q.some(q=>q.k===k&&q.id===id);
+function fixB(id){ const b=s.bld.find(b=>b.id===id); if(!b||!b.fault||queuedB('fix',id)) return; const F=FLT[b.fault];
+ if(!canPay(F.c)) return toast('Per riparare serve: '+costTxt(F.c), 'bad'); pay(F.c); s.q.unshift({k:'fix',id,h:.3,p:0,cost:F.c}); renderUI(); }
+function waterB(id){ if(queuedB('water',id)) return; if(s.res.h2o<.5) return toast("Non c'è acqua per annaffiare.", 'bad'); s.q.unshift({k:'water',id,h:.12,p:0}); renderUI(); }
+function maintB(id){ if(queuedB('maint',id)) return; s.q.unshift({k:'maint',id,h:.25,p:0}); renderUI(); }
+function soilB(id,m){ if(queuedB('soil',id)) return; const c = m==='comp'?{compost:1}:{h2o:2}; if(!canPay(c)) return toast('Serve: '+costTxt(c), 'bad'); pay(c); s.q.push({k:'soil',id,h:.3,p:0,m,cost:c}); renderUI(); }
+function upgB(id,k){ const b=s.bld.find(b=>b.id===id); const U=(UPG[b?.t]||[]).find(u=>u.k===k); if(!U||b.up?.[k]||s.q.some(q=>q.k==='upg'&&q.id===id&&q.u===k)) return;
+ if(!canPay(U.c)) return toast('Serve: '+costTxt(U.c), 'bad'); pay(U.c); s.q.push({k:'upg',id,u:k,h:.5,p:0,cost:U.c}); renderUI(); }
+function restUp(){ const L=s.hab.rest||0, U=REST[L]; if(!U||s.q.some(q=>q.k==='rest')) return; if(!canPay(U.c)) return toast('Serve: '+costTxt(U.c), 'bad'); pay(U.c); s.q.push({k:'rest',id:0,h:.5,p:0,cost:U.c}); renderUI(); }
+function sleepNow(){ if(!s.hab.sealed) return toast('Prima sigilla la cabina.', 'bad'); if(s.q.some(q=>q.k==='sleep')) return; s.q.unshift({k:'sleep',id:0,h:1,p:0}); renderUI(); }
+function newFault(){ const act=s.bld.filter(b=>b.fault).length; if(act>=2) return;
+ const c=[]; for(const b of s.bld){ if(b.st!=='on'||b.fault) continue; for(const f in FLT) if(FLT[f].t.includes(b.t) && !(f==='dust'&&b.up?.brush)) c.push([b,f]); }
+ if(!c.length) return; const [b,f]=c[Math.floor(Math.random()*c.length)]; b.fault=f;
+ notify('Imprevisto — '+DEF[b.t].n+': '+FLT[f].n.toLowerCase()+'. '+FLT[f].d, 'bad'); }
+function bar(lbl,v,col){ v=clamp(v,0,100); return `<div style="display:flex;gap:6px;align-items:center;font-size:12px;margin:3px 0"><span style="width:78px;color:var(--mut)">${lbl}</span><div class="bar" style="flex:1;margin:0"><div style="width:${v.toFixed(0)}%;background:${col||(v<30?'var(--bad)':v<60?'#e6b34a':'')}"></div></div><b style="width:34px;text-align:right">${v.toFixed(0)}%</b></div>`; }
 const PRIO = ['hab','cdra','cond','recy','green','algae','elec','moxie','mof','drill']; // ordine di alimentazione
 const DEB = {
  plate:{n:"Lamiera dello scafo",h:.6,y:{m:5}},
@@ -177,7 +252,7 @@ const DEB = {
  seeds:{n:"Cassa esperimenti (semi)",h:.5,y:{seeds:1}},
  batt:{n:"Modulo batterie",h:.7,y:{e:2,m:2}},
 };
-const RES_N = {m:"metallo",e:"elettronica",liohH:"ore di cartucce LiOH",food:"razioni",o2:"kg di O₂",h2o:"L d'acqua",seeds:"semi"};
+const RES_N = {tubi:"tubi",led:"LED",filtri:"filtri",imbott:"imbottitura",compost:"compost",m:"metallo",e:"elettronica",liohH:"ore di cartucce LiOH",food:"razioni",o2:"kg di O₂",h2o:"L d'acqua",seeds:"semi"};
 const HAB = {x:-20,y:-20,w:0,d:0};
 // la nave spezzata: sezione anteriore F (cabina, la base) e posteriore R (stiva, ali, motori). A e B = direzione verso prua
 const SHIP = (() => { // modello 3D dello shuttle: muso su +x, unità del modello -> metri di gioco con k
@@ -211,18 +286,22 @@ const R = (a,b) => a + Math.random()*(b-a);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const P = (x,y) => ({x:(x-y)*TW/2+OX, y:(x+y)*TH/2+OY});
 const fmtH = h => !isFinite(h) ? '∞' : h < 1 ? Math.round(h*60)+' min' : h < 48 ? h.toFixed(h<10?1:0)+' h' : (h/SOL).toFixed(1)+' sol';
+const fmtWork = h => { const sec=h*HR/WORK/SPEED; return sec<90 ? Math.round(sec)+' s' : Math.round(sec/60)+' min'; };
 const fmtReal = h => { const m = h*HR/60/SPEED; return m < 90 ? Math.round(m)+' min reali' : (m/60).toFixed(1)+' h reali'; };
 
 // ===== Stato =====
 let s;
 function newGame(){
  s = {v:3,t:7,real:Date.now(),
-  res:{o2:10,h2o:9,food:40,bat:8,m:4,e:3,liohH:48},seeds:0,
+  res:{o2:10,h2o:9,food:40,bat:8,m:6,e:4,liohH:48,tubi:0,led:0,filtri:0,imbott:0,compost:0},seeds:0,tut:0,stat:{deb:0,col:0,harv:0},auto:true,nextFault:0,
   hab:{sealed:false,ins:false,x:false,co2:.04,temp:-30},f:{scanned:false,sv:{}},
-  a:{x:SHIP.door.x,y:SHIP.door.y,suit:6,hp:100,refill:false},
+  a:{x:SHIP.door.x,y:SHIP.door.y,suit:6,hp:100,en:100,refill:false},
   q:[],bld:[],deb:[],storm:{on:false,until:0,next:SOL*R(5,9)},waste:0,
   log:[],warn:{},dead:false,nid:1,rt:{},pow:{},intro:false};
- const kinds = ['plate','plate','plate','plate','plate','plate','plate','plate','panel','panel','panel','panel','panel','panel','crate','crate','tank','tank','water','seeds','batt'];
+ // tre rottami a pochi passi dal portello, per imparare
+ for(const [k,u,p] of [['plate',1.2,3.2],['panel',-.4,3.6],['plate',2.6,2.6]]){ const x=Math.round(SHIP.door.x+SHIP.A[0]*u-SHIP.A[1]*p), y=Math.round(SHIP.door.y+SHIP.A[1]*u+SHIP.A[0]*p);
+  for(let i=0;i<30;i++){ const xx=x+(i%5)-2, yy=y+((i/5)|0)-2; if(free(xx,yy,1,1)){ s.deb.push({id:s.nid++,k,x:xx,y:yy,tut:1}); break; } } }
+ const kinds = ['plate','plate','plate','plate','plate','plate','panel','panel','panel','panel','crate','crate','tank','tank','water','seeds','batt'];
  for(const k of kinds){
   for(let i=0;i<200;i++){
    const ang = Math.random()*6.28, r = R(3,12);
@@ -241,7 +320,8 @@ function spawnDeb(){
  const rMin = 9 + Math.min(14, s.dug*.35), rMax = rMin + 6;
  for(let i=0;i<200;i++){ const a = Math.random()*6.28, r = R(rMin,rMax), x=Math.round(SHIP.mid.x+Math.cos(a)*r), y=Math.round(SHIP.mid.y+Math.sin(a)*r);
   if(free(x,y,1,1)){ s.deb.push({id:s.nid++,k,x,y,bur:1}); log("Il vento ha scoperto un rottame sepolto nella sabbia ("+DEB[k].n.toLowerCase()+"), a circa "+Math.round(r)+" m dalla nave.", 'ok'); return; } } }
-function load(){ try{ s = JSON.parse(localStorage.getItem(KEY)); }catch(e){ s=null; } if(!s||s.v!==3) newGame(); }
+function load(){ try{ s = JSON.parse(localStorage.getItem(KEY)); }catch(e){ s=null; } if(!s||s.v!==3) newGame();
+ for(const [k] of COMP) s.res[k]??=0; s.a.en??=100; s.nextFault??=0; }
 function save(){ try{ s.real = s.real||Date.now(); s.saved = Date.now(); localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){} }
 
 // ===== Spazio / occupazione =====
@@ -272,11 +352,18 @@ function taskName(q){
  if(q.k==='build') { const b=s.bld.find(b=>b.id===q.id); return 'Costruisci: '+(b?DEF[b.t].n:'?'); }
  if(q.k==='deb') { const d=s.deb.find(d=>d.id===q.id); return 'Recupera: '+(d?DEB[d.k].n:'?'); }
  if(q.k==='sv') return 'Recupera: '+SALV[q.id].n;
+ if(q.k==='col'){ const b=s.bld.find(b=>b.id===q.id); return 'Raccogli: '+(b?(b.t==='green'?'serra':DEF[b.t].n):'?'); }
+ if(BLDQ.includes(q.k)){ const b=s.bld.find(b=>b.id===q.id), n=b?(b.t==='green'?'serra':DEF[b.t].n):'?';
+  if(q.k==='water') return 'Annaffia la serra'; if(q.k==='soil') return q.m==='comp'?'Concima la serra':'Lava la regolite della serra';
+  if(q.k==='maint') return 'Manutenzione: '+n; if(q.k==='fix') return 'Ripara: '+n+(b&&b.fault?' ('+FLT[b.fault].n.toLowerCase()+')':'');
+  if(q.k==='upg') return 'Migliora '+n+': '+((UPG[b?.t]||[]).find(u=>u.k===q.u)?.n||''); }
+ if(q.k==='rest') return 'Zona riposo: '+(REST[s.hab.rest||0]?.n||'');
+ if(q.k==='sleep') return 'Dorme in cabina 💤';
  return {scan:"Spettroscopia dell'atmosfera",seal:"Sigilla e pressurizza la cabina",ins:"Isola la cabina con regolite",wreck:"Smonta la sezione posteriore",habx:"Costruisci il modulo abitativo"}[q.k];
 }
 function tgt(q){
  if(!q) return SHIP.door;
- if(q.k==='build'){ const b=s.bld.find(b=>b.id===q.id); if(b){const D=DEF[b.t]; return {x:b.x+(D.w||1)/2,y:b.y+(D.d||1)+.35};} }
+ if(BLDQ.includes(q.k) && q.id){ const b=s.bld.find(b=>b.id===q.id); if(b){const D=DEF[b.t]; return {x:b.x+(D.w||1)/2,y:b.y+(D.d||1)+.35};} }
  if(q.k==='deb'){ const d=s.deb.find(d=>d.id===q.id); if(d){
   if(q.ap) return q.ap;   // il lato scelto resta fisso: niente cambi di idea a metà strada
   const ob=obstacles(), c={x:d.x+.5,y:d.y+.5}, a=s.a; let best=null, bd=1e9;
@@ -306,9 +393,20 @@ function complete(q){
   const d=s.deb.find(d=>d.id===q.id); if(!d) return;
   const y = DEB[d.k].y, parts=[];
   for(const k in y){ if(k==='seeds'){ s.seeds=1; parts.push("semi di patata, soia, pisello e bietola"); } else { s.res[k]=(s.res[k]||0)+y[k]; parts.push('+'+y[k]+' '+RES_N[k]); } }
-  s.deb = s.deb.filter(x=>x!==d);
-  log("Recuperato "+DEB[d.k].n+": "+parts.join(', ')+'.', 'ok');
+  for(const [c,pr] of DROP[d.k]||[]) if(Math.random()<pr){ s.res[c]=(s.res[c]||0)+1; parts.push('+1 '+RES_N[c]); }
+  s.deb = s.deb.filter(x=>x!==d); s.stat.deb++;
+  log("Recuperato "+DEB[d.k].n+": "+parts.join(', ')+'.', 'ok'); fx(d.x+.5,d.y+.5,parts.filter(x=>x[0]==='+').map(x=>x.replace(' ore di cartucce LiOH',' h LiOH').replace(" L d'acqua",' L').replace(' kg di O₂',' kg O₂')).join('  ')||'semi!','#ffd27a');
  }
+ else if(q.k==='col'){ const b=s.bld.find(b=>b.id===q.id); if(!b) return; const D=DEF[b.t], cx=b.x+(D.w||1)/2, cy=b.y+(D.d||1)/2;
+  if(b.t==='green'){ if(!b.ready) return; const y=Math.max(1,Math.round(cropYield()*(.5+.5*(b.soil??100)/100)*(b.up?.beds?1.2:1))); const s0=b.soil??100; b.soil=Math.max(0,s0-(b.up?.beds?10:20)); if(b.soil<40 && s0>=40) notify('La terra della serra è impoverita: concimala o lava la regolite.'); s.res.food+=y; b.ready=false; b.g=0; s.stat.harv++; fx(cx,cy,'+'+y+' razioni','#9fdc5a'); log(`Raccolto della serra: +${y} razioni (${s.seeds?'patate, soia, piselli':'lattuga e ravanelli'}). Ripiantato.`, 'ok'); }
+  else { const O=OUT[b.t], v=Math.round((b.buf||0)*10)/10; if(v<=0) return; s.res[O.r]+=v; b.buf=0; s.stat.col++; if(b.t==='recy' && Math.random()<.5){ s.res.compost=(s.res.compost||0)+1; fx(cx,cy-.7,'+1 compost','#c8a070'); } fx(cx,cy,'+'+v+' '+O.u.replace("L d'acqua",'L').replace('kg di O₂','kg O₂'),O.col); } }
+ else if(BLDQ.includes(q.k)){ const b=s.bld.find(b=>b.id===q.id); if(!b) return; const D=DEF[b.t], cx=b.x+(D.w||1)/2, cy=b.y+(D.d||1)/2;
+  if(q.k==='water'){ if(s.res.h2o<.5) return log("Niente acqua per annaffiare.", 'bad'); s.res.h2o-=.5; b.wet=100; fx(cx,cy,'💧 annaffiata','#7fd0ff'); }
+  else if(q.k==='soil'){ b.soil=Math.min(100,(b.soil??100)+(q.m==='comp'?40:25)); fx(cx,cy,'🌱 terra '+Math.round(b.soil)+'%','#9fdc5a'); }
+  else if(q.k==='maint'){ b.eff=100; fx(cx,cy,'⚙️ come nuova','#e6b34a'); }
+  else if(q.k==='fix'){ log('Riparato: '+DEF[b.t].n+' ('+FLT[b.fault]?.n.toLowerCase()+').', 'ok'); b.fault=null; fx(cx,cy,'🔧 riparato','#9fdc5a'); }
+  else if(q.k==='upg'){ b.up={...(b.up||{}),[q.u]:1}; const U=UPG[b.t].find(u=>u.k===q.u); notify(DEF[b.t].n+' migliorato: '+U.n.toLowerCase()+'. '+U.d, 'ok'); fx(cx,cy,'⬆ '+U.n,'#ffd27a'); } }
+ else if(q.k==='rest'){ const U=REST[s.hab.rest||0]; s.hab.rest=(s.hab.rest||0)+1; notify('Zona riposo: '+U.n.toLowerCase()+'. '+U.d, 'ok'); }
  else if(q.k==='sv'){ const S=SALV[q.id]; s.f.sv[q.id]=true; log("Recuperato dal relitto — "+S.n+": "+S.go()+'.', 'ok'); }
  else if(q.k==='habx'){ s.hab.x=true; s.hab.temp=Math.min(s.hab.temp,10); notify("Modulo abitativo collegato alla capsula: più spazio, l'aria si sporca più lentamente e c'è posto per il riciclo dell'acqua.", 'ok'); }
  else if(q.k==='wreck'){ s.res.m+=3; s.res.e+=1; log("Smontato un pezzo del relitto: +3 metallo, +1 elettronica.", 'ok'); }
@@ -349,20 +447,28 @@ function step(dt, off){
  const dest = (a.refill || !q) ? door : tgt(q);
  if(off){ a.x = dest.x; a.y = dest.y; }
  const at = Math.hypot(a.x-dest.x, a.y-dest.y) < .2;
- const inside = H.sealed && at && (a.refill || !q);
- if(q && !a.refill && at){ q.p += dt; if(q.p >= q.h){ s.q.shift(); complete(q); } }
+ const sleeping = q && q.k==='sleep';
+ const inside = H.sealed && at && (a.refill || !q || sleeping);
+ if(q && !a.refill && at){
+  if(sleeping){ a.en = Math.min(100, a.en + 100/RS(240*(1-.2*(H.rest||0)))*dt); q.p = q.h*a.en/100; if(a.en>=100){ s.q.shift(); log('Si sveglia riposato.', 'ok'); } }
+  else { q.p += dt*WORK*(a.en<20?.5:1); a.en = Math.max(0, a.en - 100/RS(600)*dt); if(q.p >= q.h){ s.q.shift(); complete(q); } } }
+ else if(inside) a.en = Math.min(100, a.en + 100/RS(900)*dt);
+ if(a.en<15 && !s.warn.tired){ s.warn.tired=1; notify("L'astronauta è sfinito: lavora a metà velocità. Mandalo a dormire in cabina."); } else if(a.en>40) s.warn.tired=0;
+ if(!s.q.length && !a.refill) autoJob();
 
  // Energia
- const prod = count('solar') * .9 * sun * dust;
+ const prod = s.bld.filter(b=>b.t==='solar'&&b.st==='on').reduce((x,b)=>x+(b.fault==='dust'?.3:1),0) * .9 * sun * dust;
  let en = r.bat + prod*dt; const cap = 8 + 12*count('battery');
  const heatKw = H.sealed ? (Math.max(0, 21-ot)*(H.ins ? .0035 : .008) + .12) : 0;
  s.pow = {};
  for(const t of PRIO){
   if(t==='hab'){ const need = heatKw*dt; s.pow.hab = en >= need; if(s.pow.hab) en -= need; continue; }
   for(const b of s.bld){ if(b.t!==t || b.st!=='on') continue;
+   if(broken(b)){ b.pw=false; continue; }
    let kw = DEF[t].kw; if(t==='mof' && sun<.15) kw = .02;
    const need = kw*dt; b.pw = en >= need; if(b.pw) en -= need; }
  }
+ if(s.bld.some(b=>b.fault==='short')) en -= .4*dt;
  r.bat = clamp(en, 0, cap);
  const on = t => s.bld.filter(b => b.t===t && b.st==='on' && b.pw).length;
 
@@ -376,8 +482,13 @@ function step(dt, off){
  a.suit = clamp(a.suit, 0, 8); r.o2 = Math.max(0, r.o2);
  if(q && H.sealed && a.suit < 1.2 && !a.refill){ a.refill = true; log("Tuta quasi scarica: rientro alla base per ricaricarla."); }
  if(a.refill && a.suit > 7.6) a.refill = false;
- r.o2 += (on('elec') && r.h2o > .5 ? .035*on('elec') : 0)*dt + .025*on('moxie')*dt + .004*on('green')*dt + .008*on('algae')*dt;
- if(on('elec') && r.h2o > .5) r.h2o -= .04*on('elec')*dt;
+ r.o2 += .004*on('green')*dt + .008*on('algae')*dt;
+ // i macchinari riempiono i loro serbatoi
+ for(const b of s.bld){ const O=OUT[b.t]; if(!O || b.st!=='on' || !b.pw) continue;
+  if(b.t==='elec' && r.h2o <= .5) continue;
+  const f = (O.sun ? Math.min(1, sun*dust*1.5) : 1)*effF(b), add = O.cap/RS(O.sec)*f*dt, C = capOf(b);
+  if((b.buf||0) < C){ b.buf = Math.min(C, (b.buf||0)+add); if(b.t==='elec') r.h2o -= add*.9;
+   if(worn(b)) b.eff = Math.max(0, (b.eff??100) - 100/RS(720)*(b.up?.filt?.6:1)*dt); } }
 
  // CO2 nel modulo
  if(inside){
@@ -390,22 +501,25 @@ function step(dt, off){
  // Acqua
  const use = .12;
  r.h2o -= use*dt;
- if(on('cond')) r.h2o += use*.45*dt;
- if(on('recy')) r.h2o += use*.45*dt;
- r.h2o += .05*sun*dust*on('mof')*dt + .35*on('drill')*dt;
- r.h2o -= (on('cond') ? .012 : .05)*on('green')*dt;
  r.h2o = Math.max(0, r.h2o);
 
  // Cibo e serra
  r.food = Math.max(0, r.food - dt/SOL);
  for(const b of s.bld){ if(b.t!=='green'||b.st!=='on') continue;
-  if(b.pw && r.h2o > 0){ b.g = (b.g||0) + dt;
-   const cyc = (s.seeds ? 14 : 10)*SOL;
-   if(b.g >= cyc){ b.g = 0; const y = s.seeds ? 17 : 4; r.food += y; notify(`Raccolto pronto: +${y} razioni (${s.seeds?'patate, soia, piselli':'lattuga, ravanelli, peperoncini'}).`, 'ok'); }
+  b.wet = Math.max(0, (b.wet??100) - 100/RS(150)*(b.fault==='crack'?4:1)*dt);
+  if(b.up?.drip && b.wet<40 && r.h2o>=1 && !b.fault){ r.h2o-=.5; b.wet=100; }
+  if(b.wet<=0 && !b.dryW){ b.dryW=1; notify('La serra è secca: le piante non crescono. Annaffiala 🚿'); } else if(b.wet>0) b.dryW=0;
+  if(b.pw && b.wet > 0 && b.fault!=='crack' && !b.ready){ b.g = (b.g||0) + dt*(.5+.5*(b.soil??100)/100)*(b.up?.led?1.4:1);
+   if(b.g >= cropCyc()){ b.ready = true; notify(`La serra è pronta da raccogliere ${s.seeds?'🥔':'🥬'}`, 'ok'); }
   }
  }
- r.food += .1/SOL*on('algae')*dt;
 
+ // Imprevisti: dopo la guida, ogni 3-7 minuti reali qualcosa si rompe
+ if(s.tut>=TUT.length && !off){ if(!s.nextFault) s.nextFault = s.t + RS(R(200,420)); else if(s.t>=s.nextFault){ newFault(); s.nextFault = s.t + RS(R(200,420)); } }
+ // Morale: casa calda, cibo fresco della serra, aria buona e salute lo tengono su
+ { const T = 55 + (has('green')?12:0) + (s.stat?.harv?5:0) + (has('algae')?4:0) + (H.sealed ? (H.temp>15?10:-8) : -12)
+   - (a.hp<50?20:0) - (H.co2>2?15:0) - (r.food<5?20:0) - (r.h2o<3?15:0) - (s.storm.on?6:0) - (s.waste>15?8:0) + 4*(H.rest||0) - (a.en<20?10:0) - 5*s.bld.filter(b=>b.fault).length;
+   s.mood = s.mood==null ? 60 : s.mood + (clamp(T,0,100)-s.mood)*Math.min(1,dt*.08); }
  // Rifiuti
  s.waste = Math.max(0, s.waste + dt/SOL - (on('recy') ? 2*dt/SOL : 0));
 
@@ -577,7 +691,10 @@ function click(sx,sy){
   const b={id:s.nid++,t:place,x,y,st:'build'}; s.bld.push(b); enqueue('build',b.id,D.h,{m:D.m,e:D.e});
   cancelPlace(); return;
  }
- for(const d of s.deb) if(inR(t,{x:d.x,y:d.y,w:1,d:1})) return select({k:'deb',o:d,r:{x:d.x,y:d.y,w:1,d:1}});
+ const bi = V3() && View.pickBubble ? View.pickBubble(sx,sy) : null;
+ if(bi!=null){ act(bi); const b=s.bld.find(b=>b.id===bi); if(b) select({k:'bld',o:b,r:{x:b.x,y:b.y,w:DEF[b.t].w||1,d:DEF[b.t].d||1}}); return; }
+ for(const d of s.deb) if(inR(t,{x:d.x,y:d.y,w:1,d:1})){ if(!s.q.some(q=>q.k==='deb'&&q.id===d.id)){ enqueue('deb',d.id,DEB[d.k].h); toast("L'astronauta va a recuperare: "+DEB[d.k].n.toLowerCase()); } return select({k:'deb',o:d,r:{x:d.x,y:d.y,w:1,d:1}}); }
+ for(const b of s.bld){ const D=DEF[b.t], r={x:b.x,y:b.y,w:D.w||1,d:D.d||1}; if(inR(t,r) && bldIcon(b)) act(b.id); }
  for(const b of s.bld){ const D=DEF[b.t], r={x:b.x,y:b.y,w:D.w||1,d:D.d||1}; if(inR(t,r)) return select({k:'bld',o:b,r}); }
  const sk = V3() && View.pickShip ? View.pickShip(sx,sy) : null;
  if(sk==='hab') return select({k:'hab',r:{x:SHIP.F.x-1,y:SHIP.F.y-1,w:2,d:2}});
@@ -593,7 +710,7 @@ function focusSel(){ if(!sel||!sel.r||!V3()) return; const r=sel.r, R=$('right')
  if(land) View.pan(-(innerWidth/2 - (Bt.right + R.left)/2), 0);
  else View.pan(0, -(innerHeight/2 - (60 + R.top)/2)); }
 function select(x){ sel=x; renderUI(); if(compact()){ $('left').classList.remove('open'); $('right').classList.add('open'); requestAnimationFrame(focusSel); } }
-function startPlace(t){ place=t; closeModal(); $('hint').style.display='block'; $('hint').textContent="Tocca la mappa per posizionare: "+DEF[t].n+". Tasto destro o Esc per annullare."; }
+function startPlace(t){ place=t; closeModal(); if(tutItem()===t) requestAnimationFrame(guideShow); $('hint').style.display='block'; $('hint').textContent="Tocca la mappa per posizionare: "+DEF[t].n+". Tasto destro o Esc per annullare."; }
 function cancelPlace(){ place=null; hover=null; $('hint').style.display='none'; }
 function tog(id){ const el=$(id); const o=el.classList.contains('open'); $('left').classList.remove('open'); $('right').classList.remove('open'); if(!o) el.classList.add('open'); }
 
@@ -605,6 +722,8 @@ function renderUI(){
  const cap = 8 + 12*count('battery');
  setH('top', `<div id="clock">Sol ${Math.floor(s.t/SOL)+1} · ${String(Math.floor(h)).padStart(2,'0')}:${String(Math.floor(h%1*60)).padStart(2,'0')}<small>${s.storm.on?'🌪 tempesta':sunF()>0?'☀ '+Math.round(outT())+'°C':'☾ '+Math.round(outT())+'°C'}</small></div>`
  + chip('Salute',Math.round(a.hp)+'%',a.hp<35?'bad':a.hp<70?'warn':'')
+ + chip('Morale',Math.round(s.mood??60)+'%',(s.mood??60)<30?'bad':(s.mood??60)<50?'warn':'')
+ + chip('Forze',Math.round(a.en??100)+'%'+(s.q[0]?.k==='sleep'?' 💤':''),(a.en??100)<20?'bad':(a.en??100)<40?'warn':'')
  + chip('Tuta',fmtH(a.suit),!s.inside&&a.suit<2?'bad':'')
  + chip('O₂',r.o2.toFixed(1)+' kg',r.o2<2?'bad':'')
  + chip('Acqua',r.h2o.toFixed(1)+' L',r.h2o<3?'bad':r.h2o<6?'warn':'')
@@ -614,8 +733,10 @@ function renderUI(){
  + (H.sealed?chip('Cabina',Math.round(H.temp)+'°C',H.temp<5?'bad':''):'')
  + chip('Metallo',r.m) + chip('Elettronica',r.e));
  // scadenze
- setH('dl', deadlines().slice(0,6).map(d => { const cl = d.h<6?'bad':d.h<SOL?'warn':'ok';
+ setH('dl', deadlines().slice(0,6).map(d => { const tuta=d.n.startsWith('Ossigeno della tuta'), cl = d.h<(tuta?1.5:6)?'bad':d.h<(tuta?3:SOL)?'warn':'ok';
   return `<div class="dl"><div>${d.n}<small>${d.tip}</small></div><div style="text-align:right"><b class="${cl}">${fmtH(d.h)}</b><small>${isFinite(d.h)?'≈ '+fmtReal(d.h):'sotto controllo'}</small></div></div>`; }).join(''));
+ setH('store', COMP.map(([k,ic,n])=>`<div class="dl"><div>${ic} ${n}</div><b>${s.res[k]||0}</b></div>`).join('')
+  + (s.bld.some(b=>b.fault) ? `<p class="bad" style="font-size:12px;margin:6px 0 0">🔧 Guasti: ${s.bld.filter(b=>b.fault).map(b=>DEF[b.t].n).join(', ')}</p>` : ''));
  // obiettivi
  const O = [
   ["Analizza l'atmosfera (spettroscopia)", s.f.scanned],
@@ -628,18 +749,28 @@ function renderUI(){
   ["Produzione di ossigeno (elettrolisi o MOXIE)", has('elec')||has('moxie')],
   ["Serra idroponica", has('green')],
   ["Fase 2: carburante e razzo di fuga 🔒", false]];
+ $('obj').style.display=$('obj').previousElementSibling.style.display = s.tut<TUT.length ? 'none' : '';
  let cur=false; setH('obj', O.map(([n,d]) => { let c = d?'done':''; if(!d&&!cur){ c='cur'; cur=true; } return `<li class="${c}">${n}</li>`; }).join(''));
  // attività
- setH('tasks', s.q.length ? s.q.map((q,i)=>`<div class="task"><div style="flex:1">${taskName(q)}${i===0&&a.refill?' <span class="warn">(ricarica tuta)</span>':''}<div class="bar"><div style="width:${(q.p/q.h*100).toFixed(0)}%"></div></div><small style="color:var(--mut)">${fmtH(q.h-q.p)} · ≈ ${fmtReal(q.h-q.p)}</small></div><button onclick="cancelTask(${i})">✕</button></div>`).join('')
-  : `<p style="color:var(--mut);margin:4px 0">${s.inside?"Al riparo nella base.":"In attesa di ordini."} Tocca un rottame o una delle due sezioni della nave.</p>`);
- renderInfo();
+ setH('tasks', (s.q.length ? s.q.map((q,i)=>`<div class="task"><div style="flex:1">${taskName(q)}${i===0&&a.refill?' <span class="warn">(ricarica tuta)</span>':''}<div class="bar"><div style="width:${(q.p/q.h*100).toFixed(0)}%"></div></div><small style="color:var(--mut)">${fmtWork(q.h-q.p)}</small></div><button onclick="cancelTask(${i})">✕</button></div>`).join('')
+  : `<p style="color:var(--mut);margin:4px 0">${s.inside?"Al riparo nella base.":"In attesa di ordini."} Tocca un rottame o una delle due sezioni della nave.</p>`)
+  + (s.tut>=TUT.length ? `<label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--mut)"><input type="checkbox" ${s.auto?'checked':''} onchange="s.auto=this.checked"> Lavora da solo quando non ha ordini</label>` : ''));
+ renderInfo(); renderGuide();
  $('bNot').textContent = 'Notifiche' + (('Notification' in window && Notification.permission==='granted') ? ' ✓' : '');
 }
 function costStr(m,e){ return `${m} metallo · ${e} elettronica`; }
 function salvBtns(where, queued){ let h='';
  for(const k in SALV){ const S=SALV[k]; if(S.at!==where || s.f.sv[k]) continue; const ok=!S.req||unlocked(S.req), c=S.cost?Object.entries(S.cost).map(([r,v])=>v+' '+RES_N[r]).join(', '):'';
-  h+=`<button title="${S.d}" ${queued('sv',k)||!ok||(S.cost&&Object.keys(S.cost).some(r=>s.res[r]<S.cost[r]))?'disabled':''} onclick='enqueue("sv","${k}",${S.h}${S.cost?','+JSON.stringify(S.cost):''})'>${S.n}${c?' ('+c+')':''}${ok?'':' — serve '+reqName(S.req)}</button>`; }
+  h+=`<button class="${tutSv()===k?'pri glow':''}" title="${S.d}" ${queued('sv',k)||!ok||(S.cost&&Object.keys(S.cost).some(r=>s.res[r]<S.cost[r]))?'disabled':''} onclick='enqueue("sv","${k}",${S.h}${S.cost?','+JSON.stringify(S.cost):''})'>${S.n}${c?' ('+c+')':''}${ok?'':' — serve '+reqName(S.req)}</button>`; }
  return h || '<span style="color:var(--mut)">Già recuperato tutto.</span>'; }
+function mgmt(b,queued){ if(b.st!=='on') return ''; let h='';
+ if(b.fault){ const F=FLT[b.fault]; h+=`<p class="bad" style="margin:8px 0 4px">🔧 ${F.n}: ${F.d}</p><div class="row"><button class="pri" ${queued('fix',b.id)||!canPay(F.c)?'disabled':''} onclick="fixB(${b.id})">${queued('fix',b.id)?'In arrivo…':'Ripara ('+costTxt(F.c)+')'}</button></div>`; }
+ if(b.t==='green'){ h+=bar('Umidità',b.wet??100,'#5fb0e8')+bar('Fertilità',b.soil??100,'#9fdc5a');
+  h+=`<div class="row"><button ${(b.wet??100)<30?'class="pri"':''} ${queued('water',b.id)||s.res.h2o<.5?'disabled':''} onclick="waterB(${b.id})">🚿 Annaffia (0,5 L)</button><button ${queued('soil',b.id)||!s.res.compost?'disabled':''} onclick="soilB(${b.id},'comp')">🪱 Concima (1 compost, +40)</button><button ${queued('soil',b.id)||s.res.h2o<2?'disabled':''} onclick="soilB(${b.id},'wash')">Lava la regolite (2 L, +25)</button></div>`; }
+ if(worn(b)) h+=bar('Condizione',b.eff??100)+`<div class="row"><button ${(b.eff??100)<50?'class="pri"':''} ${queued('maint',b.id)||(b.eff??100)>95?'disabled':''} onclick="maintB(${b.id})">⚙️ Manutenzione</button></div>`;
+ const U=UPG[b.t]; if(U){ h+=`<h3 style="margin-top:10px">Migliorie</h3>`+U.map(u=>{ const done=b.up?.[u.k], qd=s.q.some(q=>q.k==='upg'&&q.id===b.id&&q.u===u.k);
+  return `<div class="dl"><div>${done?'✅ ':''}${u.n}<small>${u.d}</small></div>${done?'':`<button ${qd||!canPay(u.c)?'disabled':''} onclick="upgB(${b.id},'${u.k}')">${qd?'…':costTxt(u.c)}</button>`}</div>`; }).join(''); }
+ return h; }
 function renderInfo(){
  if(!sel){ setH('info',''); return; }
  let h='';
@@ -649,9 +780,11 @@ function renderInfo(){
   const insC = s.f.chute ? {m:2} : {m:6};
   h=`<h3 style="margin-top:12px">Sezione anteriore: cabina</h3><p>Il ponte di volo e l'alloggio dell'equipaggio sono rimasti interi: la paratia stagna ha tenuto. È la tua base. Gli impianti si costruiscono fuori, intorno alla cabina, collegati con i cavi. ${H.sealed?'Sigillata e pressurizzata.':'<span class="bad">È incrinata: l\'aria esce.</span>'}</p>
   <p style="color:var(--mut)">Riscaldamento: ${H.sealed?(s.pow.hab?'attivo':'<span class="bad">senza energia</span>'):'—'} · Cartucce LiOH: ${fmtH(s.res.liohH)}</p><div class="row">`;
-  if(!s.f.scanned) h+=`<button class="pri" ${queued('scan')?'disabled':''} onclick="enqueue('scan',0,.3)">Spettroscopia (20 min)</button>`;
+  if(!s.f.scanned) h+=`<button class="pri" ${queued('scan')?'disabled':''} onclick="enqueue('scan',0,.3)">Spettroscopia</button>`;
   if(!H.sealed) h+=`<button class="${s.f.scanned?'pri':''}" ${queued('seal')||s.res.m<2||s.res.e<1?'disabled':''} onclick="enqueue('seal',0,1.5,{m:2,e:1})">Sigilla la cabina (2 metallo, 1 elettronica)</button>`;
   if(H.sealed&&!H.ins) h+=`<button ${queued('ins')||s.res.m<insC.m?'disabled':''} onclick='enqueue("ins",0,4,${JSON.stringify(insC)})'>Copri di regolite (${insC.m} metallo${s.f.chute?' + paracadute':''})</button>`;
+  if(H.sealed){ const L=H.rest||0, U=REST[L], a=s.a;
+   h+=`</div><h3 style="margin-top:12px">Zona riposo</h3>${bar('Forze',a.en??100)}<p style="color:var(--mut);font-size:12px;margin:2px 0">${L?'Arredata: '+REST.slice(0,L).map(x=>x.n.toLowerCase()).join(', ')+'.':'Una branda di emergenza e il ronzio dei macchinari.'} Di notte l'astronauta dorme da solo.</p><div class="row"><button ${s.q.some(q=>q.k==='sleep')?'disabled':''} onclick="sleepNow()">💤 Riposa ora</button>${U?`<button ${s.q.some(q=>q.k==='rest')||!canPay(U.c)?'disabled':''} title="${U.d}" onclick="restUp()">${U.n} (${costTxt(U.c)})</button>`:''}</div><div class="row">`; }
   h+=`</div><h3 style="margin-top:12px">Da recuperare in cabina</h3><div class="row">`+salvBtns('cab',queued)+`</div>`;
   h+=`<details><summary>Come funziona davvero</summary><p>Senza pressione il corpo non regge: sotto circa il 6% della pressione terrestre (limite di Armstrong) i liquidi del corpo bollono. Nelle navette la cabina dell'equipaggio è un recipiente a pressione separato dal resto dello scafo: per questo può restare intera anche se la nave si spezza. Gli impianti stanno fuori, in contenitori isolati e scaldati; aria e acqua passano dalle valvole e dai portelli già esistenti. Uno strato di regolite isola dal freddo (−80 °C di notte) e scherma dalle radiazioni.</p></details>`;
  } else if(sel.k==='rear'){
@@ -662,12 +795,14 @@ function renderInfo(){
   const d=sel.o, D=DEB[d.k];
   if(!s.deb.includes(d)){ sel=null; setH('info',''); return; }
   const y=Object.entries(D.y).map(([k,v])=>k==='seeds'?'semi da coltivare (patata, soia, pisello, bietola)':'+'+v+' '+RES_N[k]).join(', ');
-  h=`<h3 style="margin-top:12px">${D.n}</h3><p>Contiene: ${y}.</p><div class="row"><button class="pri" ${queued('deb',d.id)?'disabled':''} onclick="enqueue('deb',${d.id},${D.h})">Recupera (${fmtH(D.h)})</button></div>`;
+  h=`<h3 style="margin-top:12px">${D.n}</h3><p>Contiene: ${y}.</p><div class="row"><button class="pri" ${queued('deb',d.id)?'disabled':''} onclick="enqueue('deb',${d.id},${D.h})">Recupera (${fmtWork(D.h)})</button></div>`;
  } else if(sel.k==='bld'){
   const b=sel.o, D=DEF[b.t]; if(!s.bld.includes(b)){ sel=null; setH('info',''); return; }
   let st = b.st==='build'?'In costruzione':(D.kw?(b.pw?'<span class="ok">Attivo</span>':'<span class="bad">Senza energia</span>'):'<span class="ok">Attivo</span>');
-  if(b.t==='green' && b.st==='on'){ const cyc=(s.seeds?14:10)*SOL; st+=` · prossimo raccolto tra ${fmtH(cyc-(b.g||0))}`; }
-  h=`<h3 style="margin-top:12px">${D.n}</h3><p>${D.s}</p><p style="color:var(--mut)">${st}${D.kw?' · consumo '+D.kw+' kW':''}</p><details><summary>Come funziona davvero</summary><p>${D.r}</p></details>`;
+  if(b.t==='green' && b.st==='on') st+= b.ready ? ' · <b class="ok">pronta da raccogliere</b>' : ` · raccolto tra ${Math.max(0,Math.round((cropCyc()-(b.g||0))*HR/SPEED))} s`;
+  const O=OUT[b.t]; if(O && b.st==='on') st+=` · serbatoio ${(b.buf||0).toFixed(1)}/${+capOf(b).toFixed(1)} ${O.u}`;
+  const rd=readyOut(b), qd=s.q.some(q=>q.k==='col'&&q.id===b.id);
+  h=`<h3 style="margin-top:12px">${D.n}</h3><p>${D.s}</p><p style="color:var(--mut)">${st}${D.kw?' · consumo '+D.kw+' kW':''}</p>${(O||b.t==='green')&&b.st==='on'?`<div class="row"><button class="${rd?'pri':''}" ${qd||(!rd&&!(b.buf>.05))?'disabled':''} onclick="collect(${b.id})">${qd?'In arrivo…':'Raccogli'}</button></div>`:''}${mgmt(b,queued)}<details><summary>Come funziona davvero</summary><p>${D.r}</p></details>`;
   if(b.t==='green') h+=`<p style="color:var(--mut)">Semi: ${s.seeds?'patata, soia, pisello, bietola + lattuga e ravanello':'lattuga Outredgeous, ravanello, peperoncino nano, grano nano Apogee (poche calorie: cerca la cassa esperimenti)'}</p>`;
  }
  setH('info',h);
@@ -676,8 +811,8 @@ function openBuild(){
  let h=`<h2>Costruisci</h2><p style="color:var(--mut);margin-top:0">Hai ${s.res.m} metallo e ${s.res.e} elettronica. Recupera rottami per averne di più.</p>`;
  for(const [k,D] of Object.entries(DEF)){
   const ok=unlocked(D.req), afford=s.res.m>=D.m&&s.res.e>=D.e;
-  h+=`<div class="bitem ${ok?'':'lock'}"><div><b>${D.n}</b><br><span style="color:var(--mut)">${D.s}</span>${ok?'':`<br><span class="warn">Richiede: ${reqName(D.req)}</span>`}</div>
-  <div class="c">${costStr(D.m,D.e)}<br>${fmtH(D.h)}${D.kw?' · '+D.kw+' kW':''}<br><button style="margin-top:4px" ${ok&&afford?'':'disabled'} onclick="startPlace('${k}')">Posiziona</button></div></div>`;
+  h+=`<div class="bitem ${ok?'':'lock'} ${tutItem()===k?'glow':''}"><div><b>${D.n}</b><br><span style="color:var(--mut)">${D.s}</span>${ok?'':`<br><span class="warn">Richiede: ${reqName(D.req)}</span>`}</div>
+  <div class="c">${costStr(D.m,D.e)}<br>${fmtWork(D.h)}${D.kw?' · '+D.kw+' kW':''}<br><button style="margin-top:4px" ${ok&&afford?'':'disabled'} onclick="startPlace('${k}')">Posiziona</button></div></div>`;
  }
  h+=`<div class="bitem lock"><div><b>Reattore Sabatier, serbatoi criogenici, razzo di fuga</b><br><span style="color:var(--mut)">Fase 2</span></div><div class="c">🔒</div></div>`;
  h+=`<div class="row" style="margin-top:12px"><button onclick="closeModal()">Chiudi</button></div>`;
@@ -703,8 +838,73 @@ function storyHTML(){ return `<h2>Esperia</h2><p>La nave da trasporto <b>Esperia
 `; }
 function intro(){
  if(s.intro) return; s.intro=true;
- showModal(storyHTML()+`<div class="row" style="margin-top:12px"><button class="pri" onclick="closeModal();select({k:'hab',r:{x:SHIP.F.x-1,y:SHIP.F.y-1,w:2,d:2}})">Inizia</button></div>`);
+ showModal(`<h2>Sol 1</h2><p>La nave <b>Esperia</b> si è schiantata su Marte e si è spezzata in due. Sei l'unico sopravvissuto.</p><p>Nel riquadro <b>Obiettivo</b> in alto trovi sempre cosa fare: la freccia arancione ti indica dove toccare.</p><p style="color:var(--mut)">Tocca le cose sulla mappa: l'astronauta ci va da solo e lavora.</p>
+ <div class="row" style="margin-top:12px"><button class="pri" onclick="closeModal();guideShow()">Inizia</button></div>`);
 }
+
+// ===== Guida: un obiettivo alla volta =====
+const nearDeb = () => { let best=null, bd=1e9; for(const d of s.deb){ const k=(d.tut?-50:0)+Math.hypot(d.x-s.a.x,d.y-s.a.y); if(k<bd){ bd=k; best=d; } } return best; };
+const bOf = t => s.bld.find(b=>b.t===t && b.st==='on') || s.bld.find(b=>b.t===t);
+const ctr = b => b && {x:b.x+(DEF[b.t].w||1)/2, y:b.y+(DEF[b.t].d||1)/2, r:(DEF[b.t].w||1)>1?1.6:.9, h:(DEF[b.t].w||1)>1?2.1:1.6};
+const debP = () => { const d=nearDeb(); return d && {x:d.x+.5,y:d.y+.5,r:.8,h:1.2}; };
+const CAB = () => ({x:SHIP.F.x,y:SHIP.F.y,r:2,h:3.2}), REAR = () => ({x:SHIP.R.x,y:SHIP.R.y,r:2.6,h:3.4});
+const afford = t => s.res.m>=DEF[t].m && s.res.e>=DEF[t].e;
+const TUT = [
+ {t:"Recupera i rottami", d:()=>`Tocca un rottame vicino alla nave: l'astronauta va a prenderlo da solo. Recuperati: ${Math.min(3,s.stat.deb)}/3.`, ok:()=>s.stat.deb>=3, at:debP},
+ {t:"Analizza l'atmosfera", d:()=>"Tocca la cabina (la parte anteriore della nave, quella intera) e premi «Spettroscopia».", ok:()=>s.f.scanned, at:CAB},
+ {t:"Sigilla la cabina", d:()=>"L'ossigeno della tuta non dura per sempre. Tocca la cabina e premi «Sigilla la cabina».", ok:()=>s.hab.sealed, at:CAB},
+ {t:"Energia: recupera i pannelli solari", d:()=>"Nella stiva ci sono pannelli solari ancora buoni. Tocca la sezione posteriore della nave e recuperali.", ok:()=>count('solar')>=1, at:REAR, sv:'sol'},
+ {t:"Acqua: costruisci il condensatore", d:()=>afford('cond')||bOf('cond') ? "Premi «Costruisci», scegli «Condensatore + depuratore» e tocca un punto libero vicino alla cabina." : "Servono "+DEF.cond.m+" metallo e "+DEF.cond.e+" elettronica: recupera altri rottami.", ok:()=>has('cond'), at:()=>bOf('cond')?ctr(bOf('cond')):afford('cond')?null:debP(), item:'cond'},
+ {t:"Raccogli l'acqua 💧", d:()=>{ const b=bOf('cond'); return readyOut(b) ? "La vaschetta è piena: tocca la goccia sopra il condensatore." : "Il condensatore sta riempiendo la vaschetta trasparente ("+((b?.buf||0)/OUT.cond.cap*100|0)+"%). Quando compare la goccia, toccala."; }, ok:()=>s.stat.col>=1, at:()=>ctr(bOf('cond'))},
+ {t:"Cibo: costruisci la serra", d:()=>afford('green')||bOf('green') ? "Premi «Costruisci», scegli «Serra idroponica» e mettila vicino alla base. Serve uno spazio 2×2." : "La serra richiede "+DEF.green.m+" metallo e "+DEF.green.e+" elettronica: recupera altri rottami.", ok:()=>has('green'), at:()=>bOf('green')?ctr(bOf('green')):afford('green')?null:debP(), item:'green'},
+ {t:"Il primo raccolto", d:()=>{ const b=bOf('green'); return b?.ready ? "Le piante sono mature: tocca l'icona sopra la serra per raccogliere." : "Le piante crescono sotto le luci della serra (pronte tra "+Math.max(0,Math.round((cropCyc()-(b?.g||0))*HR/SPEED))+" s). Intanto recupera altri rottami."; }, ok:()=>s.stat.harv>=1, at:()=>{ const b=bOf('green'); return b?.ready?ctr(b):debP(); }},
+ {t:"Aria: filtro CO₂", d:()=>afford('cdra')||bOf('cdra') ? "Le cartucce di LiOH finiranno. Costruisci il «Filtro CO₂ (CDRA)»: pulisce l'aria per sempre." : "Il filtro richiede "+DEF.cdra.m+" metallo e "+DEF.cdra.e+" elettronica: recupera altri rottami.", ok:()=>has('cdra'), at:()=>bOf('cdra')?ctr(bOf('cdra')):afford('cdra')?null:debP(), item:'cdra'},
+];
+const tutStep = () => s.tut < TUT.length ? TUT[s.tut] : null;
+const tutItem = () => tutStep()?.item || null;
+const tutSv = () => tutStep()?.sv || null;
+function renderGuide(){
+ while(tutStep() && tutStep().ok()){ s.tut++; $('guide').classList.remove('flash'); void $('guide').offsetWidth; $('guide').classList.add('flash');
+  if(s.tut>=TUT.length){ s.auto=true; showModal(`<h2>La base è avviata</h2><p>Hai energia, acqua, cibo e aria pulita. Da qui l'astronauta <b>lavora da solo</b>: raccoglie l'acqua e il raccolto, va a prendere i rottami che il vento scopre e torna a ricaricare la tuta.</p><p>Tu decidi cosa costruire: elettrolizzatore per l'ossigeno, riciclo dell'acqua, bioreattore di alghe, trivella per il ghiaccio…</p><div class="row" style="margin-top:12px"><button class="pri" onclick="closeModal()">Guarda la base</button></div>`); }
+  else toast("Fatto! Prossimo obiettivo: "+tutStep().t, 'ok'); }
+ const st=tutStep(), g=$('guide'), bb=document.querySelector('#bottom .pri');
+ if(!st || !s.intro || s.dead){ g.style.display='none'; if(V3()) View.setBeacon(null); bb?.classList.remove('glow'); return; }
+ const at = place ? spotNear(place) : st.at?.();
+ if(V3()) View.setBeacon(at||null);
+ bb?.classList.toggle('glow', !!st.item && !bOf(st.item) && afford(st.item) && !place);
+ setH('guide', `<div class="gs"><span>Obiettivo ${s.tut+1} di ${TUT.length}</span>${at?`<button onclick="guideShow()">📍 Mostrami dove</button>`:''}</div><b>${st.t}</b><p>${place?'Tocca la mappa dove c\'è l\'anello arancione (o un altro punto libero).':st.d()}</p><div class="gp"><div style="width:${s.tut/TUT.length*100}%"></div></div>`);
+ g.style.display='block';
+ if(!compact()) $('toasts').style.top = (g.getBoundingClientRect().bottom+8)+'px';
+}
+function guideShow(){ const st=tutStep(); const at = st && (place ? spotNear(place) : st.at?.()); if(!at || !V3()) return;
+ View.center(at.x, at.y);   // il punto finisce al centro dello spazio libero sotto il riquadro
+ const g=$('guide').getBoundingClientRect(), bt=$('bottom').getBoundingClientRect(), land=innerHeight<=520 && innerWidth>innerHeight;
+ View.pan(land ? bt.right/2 : 0, g.bottom/2 - (land?0:(innerHeight-bt.top)/2)); }
+// un punto libero vicino alla cabina, per suggerire dove costruire
+function spotNear(t){ const D=DEF[t], w=D.w||1, d=D.d||1, c=SHIP.door; let best=null, bd=1e9;
+ for(let y=2;y<N-2;y++) for(let x=2;x<N-2;x++){ const dd=Math.hypot(x+w/2-c.x,y+d/2-c.y); if(dd<2.2||dd>=bd) continue; if(free(x,y,w,d) && free(x-1,y-1,w+2,d+2)){ bd=dd; best={x,y}; } }
+ return best && {x:best.x+w/2, y:best.y+d/2, r:Math.max(w,d)*.8, h:1.4}; }
+function collect(id){ const b=s.bld.find(b=>b.id===id); if(!b || b.st!=='on') return;
+ if(s.q.some(q=>q.k==='col'&&q.id===id)) return;
+ if(b.t==='green' ? !b.ready : !((b.buf||0)>.05)) return toast("Ancora niente da raccogliere.");
+ s.q.unshift({k:'col',id,h:.18,p:0}); renderUI(); }
+// fine guida: quando non ha ordini, l'astronauta si arrangia
+function autoJob(){
+ if(s.tut < TUT.length || !s.auto || s.dead) return;
+ const a=s.a; if(!s.hab.sealed) return;
+ if(a.suit < 2.5) return;   // prima la tuta
+ if(a.en<15 || (night() && a.en<80)){ s.q.push({k:'sleep',id:0,h:1,p:0}); return; }
+ const near = f => { let best=null, bd=1e9; for(const b of s.bld){ if(b.st!=='on'||!f(b)) continue; const dd=Math.hypot(b.x-a.x,b.y-a.y); if(dd<bd){ bd=dd; best=b; } } return best; };
+ let b = near(b=>b.fault && canPay(FLT[b.fault].c)); if(b){ pay(FLT[b.fault].c); s.q.push({k:'fix',id:b.id,h:.3,p:0,cost:FLT[b.fault].c}); return; }
+ b = near(b=>b.t==='green' && (b.wet??100)<30 && !b.ready && s.res.h2o>=.5); if(b){ s.q.push({k:'water',id:b.id,h:.12,p:0}); return; }
+ b = near(b=>readyOut(b)); if(b){ s.q.push({k:'col',id:b.id,h:.18,p:0}); return; }
+ b = near(b=>b.t==='green' && (b.soil??100)<40 && s.res.compost>=1 && !queuedB('soil',b.id)); if(b){ pay({compost:1}); s.q.push({k:'soil',id:b.id,h:.3,p:0,m:'comp',cost:{compost:1}}); return; }
+ b = near(b=>worn(b) && (b.eff??100)<50); if(b){ s.q.push({k:'maint',id:b.id,h:.25,p:0}); return; }
+ if(night()) return;   // di notte non si va in giro tra i rottami
+ let dbest=null, bd=1e9; for(const d of s.deb){ const dd=Math.hypot(d.x-a.x,d.y-a.y); if(dd<bd){ bd=dd; dbest=d; } }
+ if(dbest && bd<16) s.q.push({k:'deb',id:dbest.id,h:DEB[dbest.k].h,p:0});
+}
+function fx(x,y,txt,col){ if(!catching && V3() && View.floatText) View.floatText(x,y,txt,col); }
 
 // ===== Menu principale =====
 let menuOpen=false, pendingDiary=null;
@@ -736,13 +936,13 @@ function openCredits(){
  showModal(`<h2>Crediti</h2><p>Esperia — gioco di sopravvivenza su Marte.</p><ul style="padding-left:18px;color:var(--mut);font-size:12px;line-height:1.6">
  <li>Shuttle: scansione 3D dello Space Shuttle Discovery, Smithsonian Institution (CC0; loghi rimossi, nessuna approvazione di NASA o Smithsonian).</li>
  <li>Astronauta: «Tripo Astronaut (animated)» di Jungle Jim su Sketchfab (CC-BY 4.0; alleggerito, pose da fermo e di lavoro aggiunte).</li>
- <li>Texture del terreno, rocce, metalli e rottami: Poly Haven (CC0).</li>
+ <li>Texture del terreno, rocce, metalli, rottami e modelli dei macchinari: Poly Haven (CC0).</li>
  <li>Motore 3D: three.js (MIT); compressione Draco (Apache-2.0).</li>
  <li>Musica generata in tempo reale nel browser.</li></ul>`+closeRow());
 }
 
 // ===== Impostazioni (musica, orientamento) =====
-const SET_KEY='regolith_settings'; let settings={music:.5, orient:'landscape'};
+const SET_KEY='esperia_proto_settings'; let settings={music:.5, orient:'landscape'};
 try{ Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY))||{}); }catch(e){}
 function saveSet(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
 function checkRotate(){ if($('rotLock')) $('rotLock').style.display = screen.orientation?.lock ? '' : 'none'; const portrait=matchMedia('(orientation: portrait)').matches, touch=matchMedia('(pointer:coarse)').matches;
@@ -761,6 +961,7 @@ function openSettings(){
  <p style="color:var(--mut);font-size:12px">Installato come app, il gioco si apre già in orizzontale. Su iPhone il blocco della rotazione non esiste: se il telefono è in verticale compare l'invito a ruotarlo.</p>
  <p style="margin-top:14px"><b>Salvataggio</b></p><p style="font-size:13px">${Cloud.state==='on' ? `☁️ Sincronizzato con il tuo account Claude (ultimo invio ${Cloud.when()}). Apri il gioco da Claude su un altro dispositivo per continuare la stessa partita.` : Cloud.state==='wait' ? 'Collegamento all\'account in corso…' : Cloud.state==='err' ? '⚠️ Sincronizzazione non riuscita: la partita resta salvata su questo dispositivo.' : 'Solo su questo dispositivo: apri il gioco da Claude con il tuo account per sincronizzarlo.'}</p>
  ${Cloud.ref ? `<div class="row"><button onclick="Cloud.push(true).then(()=>openSettings())">Sincronizza ora</button></div>` : ''}
+ <p style="margin-top:14px"><b>Occhiali Even G2</b></p>${G2.html()}
  <div class="row" style="margin-top:12px"><button onclick="document.documentElement.requestFullscreen?.().catch(()=>{})">Schermo intero</button><button class="pri" onclick="closeModal()">Chiudi</button></div>`);
 }
 addEventListener('resize', checkRotate);
@@ -769,6 +970,31 @@ Music.setVolume(settings.music); applyOrient(false);
 addEventListener('pointerdown', function first(){ removeEventListener('pointerdown', first, true);
  if(settings.orient!=='auto' && matchMedia('(pointer:coarse)').matches) applyOrient(true); }, true);
 screen.orientation?.addEventListener?.('change', checkRotate);
+
+// ===== Occhiali Even G2: lo stato della base nella Dashboard degli occhiali =====
+// Il gioco manda un'istantanea con valori e velocità di consumo; il server (worker.js) ne ricava la stima aggiornata quando il telefono la chiede.
+const G2 = { last:0, ok:null,
+ avail(){ return !window.claude && location.protocol==='https:'; },
+ newCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c=''; const r=crypto.getRandomValues(new Uint8Array(6)); for(const x of r) c+=A[x%A.length]; settings.g2=c; saveSet(); this.push(true).then(()=>openSettings()); },
+ off(){ delete settings.g2; saveSet(); openSettings(); },
+ html(){ if(!this.avail()) return `<p style="font-size:13px;color:var(--mut)">Funziona dalla versione del gioco pubblicata su Cloudflare (non da Claude).</p>`;
+  if(!settings.g2) return `<p style="font-size:13px">Vedi acqua, cibo, morale e cose da raccogliere direttamente negli occhiali, come widget della Dashboard.</p><div class="row"><button class="pri" onclick="G2.newCode()">Collega gli occhiali</button></div>`;
+  return `<p style="font-size:13px">Codice da inserire nell'app <b>Esperia</b> degli occhiali:</p><div style="font:700 28px/1.2 ui-monospace,monospace;letter-spacing:.2em;margin:4px 0 8px;color:var(--acc)">${settings.g2}</div>
+  <p style="font-size:12px;color:var(--mut)">${this.ok===false?'⚠️ Ultimo invio non riuscito. ':this.last?'Ultimo invio '+new Date(this.last).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+'. ':''}Il gioco aggiorna gli occhiali ogni pochi minuti mentre è aperto; quando è chiuso il widget mostra una stima.</p>
+  <div class="row"><button onclick="G2.push(true).then(()=>openSettings())">Invia ora</button><button onclick="G2.off()">Scollega</button></div>`; },
+ snap(){ const r=s.res, gh=SPEED/(HR*1000), now=Date.now(), items=[];
+  for(const b of s.bld){ if(b.st!=='on') continue;
+   if(b.t==='green') items.push({n:'Serra',k:'serra',ready:!!b.ready,at:b.ready?0:now+Math.max(0,cropCyc()-(b.g||0))/gh});
+   else if(OUT[b.t]){ const O=OUT[b.t]; items.push({n:DEF[b.t].n.split(' ')[0],k:{h2o:'acqua',o2:'ossigeno',food:'cibo'}[O.r],b:+(b.buf||0).toFixed(2),c:O.cap,f:b.pw?O.cap/(O.sec*1000)*SPEED:0}); } }
+  const d=deadlines()[0];
+  return {v:1,t:now,gh,sol:Math.floor(s.t/SOL)+1,h:solHour(),dead:!!s.dead,hp:Math.round(s.a.hp),mood:Math.round(s.mood??60),en:Math.round(s.a.en??100),faults:s.bld.filter(b=>b.fault).map(b=>DEF[b.t].n.split(' ')[0]),suit:+s.a.suit.toFixed(1),inside:!!s.inside,
+   o2:+r.o2.toFixed(1),h2o:+r.h2o.toFixed(1),food:+r.food.toFixed(1),bat:+r.bat.toFixed(1),cap:8+12*count('battery'),
+   rt:{o2:s.rt.o2||0,h2o:s.rt.h2o||0,food:s.rt.food||0},task:s.q[0]?taskName(s.q[0]):(s.inside?'Al riparo nella base':'In attesa'),
+   warn:d&&d.h<SOL?d.n+' tra '+fmtH(d.h):'',items}; },
+ async push(force){ if(!settings.g2 || !this.avail() || !s) return; if(!force && Date.now()-this.last<180000) return;
+  this.last=Date.now();
+  try{ const r=await fetch('api/g2/push',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:settings.g2,snap:this.snap()}),keepalive:true}); this.ok=r.ok; }
+  catch(e){ this.ok=false; } } };
 
 // ===== Sincronizzazione con l'account Claude: lo stesso salvataggio su ogni dispositivo =====
 const Cloud = { ref:null, state:'off', latest:null, lastUp:0, lastJson:'', busy:false,
@@ -785,7 +1011,7 @@ const Cloud = { ref:null, state:'off', latest:null, lastUp:0, lastJson:'', busy:
   catch(e){ this.state='err'; } finally{ this.busy=false; } },
  async init(){
   try{ if(!window.claude?.use) return; const [db,user]=await Promise.all([claude.use('db'), claude.use('user')]); if(!db||!user) return;
-   const id=await user.id(); if(!id) return; this.ref=db.collection('data/users/'+id).doc('regolith'); this.state='wait';
+   const id=await user.id(); if(!id) return; this.ref=db.collection('data/users/'+id).doc('esperia_proto'); this.state='wait';
    let first=true; const tm=setTimeout(()=>{ if(this.state==='wait') this.state='err'; }, 10000);
    this.ref.onSnapshot(snap=>{ if(snap.metadata?.fromCache) return; clearTimeout(tm);
     this.latest = snap.exists ? snap.data() : null;
@@ -805,10 +1031,10 @@ function frame(now){
 renderUI(); openMenu();
 requestAnimationFrame(frame);
 setInterval(() => { if(document.hidden) advance(); renderUI(); }, 500);
-setInterval(()=>{ save(); if(!document.hidden) Cloud.push(false); }, 3000);
-document.addEventListener('visibilitychange', () => { if(document.hidden){ save(); Cloud.push(true); } else { if(!Cloud.apply(Cloud.latest)) advance(); } });
+setInterval(()=>{ save(); if(!document.hidden){ Cloud.push(false); G2.push(false); } }, 3000);
+document.addEventListener('visibilitychange', () => { if(document.hidden){ save(); Cloud.push(true); G2.push(true); } else { if(!Cloud.apply(Cloud.latest)) advance(); } });
 setTimeout(()=>Cloud.init(), 0);
-addEventListener('pagehide', ()=>{ save(); Cloud.push(true); });
+addEventListener('pagehide', ()=>{ save(); Cloud.push(true); G2.push(true); });
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 <script type="module" src="js/view3d.js"></script>

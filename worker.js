@@ -9,6 +9,8 @@ const CODE = /^[A-Z2-9]{6}$/;
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    // il vecchio prototipo ora è il gioco principale
+    if (u.pathname === '/prototipo' || u.pathname.startsWith('/prototipo/')) return Response.redirect(new URL('/', u).toString(), 301);
     if (!u.pathname.startsWith('/api/g2/')) return env.ASSETS.fetch(req);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
@@ -62,7 +64,7 @@ function render(s, now) {
     `Acqua ${f1(h2o)} L  Cibo ${Math.round(food)}`,
     `O2 ${f1(o2)} kg  Tuta ${f1(s.suit)} h`,
     `Pronti: ${pronti}`,
-    s.warn ? `! ${s.warn}` : `${s.task}`,
+    s.warn ? `! ${s.warn}` : s.faults?.length ? `Guasto: ${s.faults.join(', ')}` : `${s.task}`,
     stale ? `(stima, gioco ${ago(dt)})` : `agg. ${ago(dt)}`,
   ].join('\n');
 
@@ -75,7 +77,8 @@ function render(s, now) {
     `Da raccogliere: ${pronti}`,
     wait.length ? `In arrivo: ${wait.slice(0, 3).join(', ')}` : '',
     ...lines,
-    `Astronauta: ${s.task}`,
+    `Astronauta: ${s.task}${s.en != null ? ` (forze ${s.en}%)` : ''}`,
+    s.faults?.length ? `Guasti: ${s.faults.join(', ')}` : '',
     s.warn ? `Attenzione: ${s.warn}` : (stale ? `Stima: il gioco è chiuso da ${ago(dt).replace(' fa', '')}` : `Aggiornato ${ago(dt)}`),
   ].filter(Boolean).slice(0, 9).join('\n');
   return { card: trim(card), exp: trim(exp), title: 'Esperia' };
