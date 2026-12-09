@@ -160,6 +160,9 @@ async function loadModels(){
  models.shuttle = await get('models/shuttle.glb'); models.astro = await get('models/astro_tripo.glb');
  const DK={panel:'power_box_01',crate:'metal_tool_chest',seeds:'medical_box',tank:'propane_tank',water:'industrial_pastic_container',batt:'utility_box_02'};
  const dm = await Promise.all(Object.values(DK).map(n=>get('models/deb_'+n+'.glb')));
+ const BK={cond:'exterior_aircon_unit',battery:'utility_box_01',cdra:'vintage_spacecraft_instrument',recy:'Barrel_02',elec:'portable_welding_cart',moxie:'old_military_compressor',drill:'old_drill_press',planter:'planter_box_01',crop:'nettle_plant'};
+ const bm = await Promise.all(Object.values(BK).map(n=>get('models/bld_'+n+'.glb')));
+ models.bld={}; Object.keys(BK).forEach((k,i)=>{ const m=bm[i]; if(!m) return; m.traverse(o=>{ if(o.isMesh){ o.castShadow=o.receiveShadow=true; if(k!=='crop') o.material=dusty(o.material.clone(), .25); } }); models.bld[k]=m; });
  models.deb={}; Object.keys(DK).forEach((k,i)=>{ const m=dm[i]; if(!m) return; m.traverse(o=>{ if(o.isMesh){ o.castShadow=o.receiveShadow=true; o.material=dusty(o.material.clone(), .45); } }); models.deb[k]=m; });
 }
 function fit(obj, sx, sy, sz){ // scala e centra l'oggetto: base a y=0, centro in x/z
@@ -211,33 +214,51 @@ function updBeacon(t){ if(!beaconAt) return; const r=beaconAt.r||1; beacon.posit
  beacon.userData.arr.position.y=(beaconAt.h||1.6)+Math.abs(Math.sin(t*3))*.35; beacon.userData.arr.rotation.y=t*2; }
 
 // ---------- Costruttori di oggetti ----------
+// modello 3D (Poly Haven, CC0) dentro un ingombro w×h×d, centrato in (x,z)
+function M(g,k,w,h,d,x=0,z=0,ry=0){ const m=models.bld?.[k]; if(!m) return null; const c=m.clone(true); c.rotation.y=ry; const o=fit(c,w,h,d); o.position.set(x,0,z); g.add(o); return o; }
 const B = {
  solar(g){ cyl(.035,.42,MAT.steel,0,0,0,g); box(.5,.04,.06,MAT.steel,0,.4,0,g);
   const tr=new THREE.Group(); tr.position.y=.52; g.add(tr); const p=mesh(new THREE.BoxGeometry(.8,.03,.7),MAT.panel,0,0,0,tr); p.rotation.z=.5; const f=mesh(new THREE.BoxGeometry(.84,.02,.74),MAT.steel,0,-.015,0,tr); f.rotation.z=.5; g.userData.track=tr; },
- battery(g){ box(.72,.42,.56,MAT.dark,0,0,0,g); box(.74,.05,.58,MAT.grey,0,.42,0,g); g.userData.led=led(0x55ff88,.3,.3,.29,g); },
- cond(g){ box(.5,.55,.6,MAT.white,-.1,0,0,g); for(let i=0;i<6;i++) box(.02,.45,.55,MAT.steel,.2+i*.045,.04,0,g); cyl(.035,.5,MAT.blue,-.25,.3,.3,g).rotation.z=1.2;
+ battery(g){ if(M(g,'battery',.38,.72,.5,-.2) && M(g,'battery',.38,.72,.5,.2)){ g.userData.led=led(0x55ff88,.0,.55,.2,g); return; }
+  box(.72,.42,.56,MAT.dark,0,0,0,g); box(.74,.05,.58,MAT.grey,0,.42,0,g); g.userData.led=led(0x55ff88,.3,.3,.29,g); },
+ cond(g){ if(M(g,'cond',.95,.9,.6,0,-.05)){ g.userData.tank=tankGauge(g,.36,-.05); g.userData.shake=g.children[0]; return; }
+  box(.5,.55,.6,MAT.white,-.1,0,0,g); for(let i=0;i<6;i++) box(.02,.45,.55,MAT.steel,.2+i*.045,.04,0,g); cyl(.035,.5,MAT.blue,-.25,.3,.3,g).rotation.z=1.2;
   const fan=new THREE.Group(); fan.position.set(-.1,.58,0); g.add(fan); for(let i=0;i<3;i++){ const b=box(.34,.012,.07,MAT.dark,0,0,0,fan); b.rotation.y=i*Math.PI/3; } cyl(.2,.02,MAT.steel,-.1,.56,0,g);
   g.userData.spin=fan; g.userData.tank=tankGauge(g,-.1,.3); },
- recy(g){ cyl(.28,.62,MAT.white,-.15,0,0,g); box(.36,.38,.5,MAT.grey,.22,0,0,g); cyl(.04,.3,MAT.steel,-.15,.62,0,g);
+ recy(g){ if(M(g,'recy',.4,.7,.4,-.2,-.1) && M(g,'recy',.4,.7,.4,.22,-.05,1.3)){ cyl(.03,.5,MAT.steel,0,.55,-.08,g).rotation.z=Math.PI/2; g.userData.tank=tankGauge(g,0,-.1); return; }
+  cyl(.28,.62,MAT.white,-.15,0,0,g); box(.36,.38,.5,MAT.grey,.22,0,0,g); cyl(.04,.3,MAT.steel,-.15,.62,0,g);
   const w=new THREE.Group(); w.position.set(.22,.4,.26); g.add(w); for(let i=0;i<4;i++){ const b=box(.22,.02,.02,MAT.orange,0,0,0,w); b.rotation.z=i*Math.PI/4; b.position.y=0; } w.rotation.x=Math.PI/2;
   g.userData.spinZ=w; g.userData.tank=tankGauge(g,.22,.0); },
- elec(g){ box(.42,.48,.6,MAT.white,-.2,0,0,g); cyl(.13,.75,MAT.steel,.2,0,-.15,g); cyl(.13,.75,MAT.white,.2,0,.17,g); box(.3,.05,.05,MAT.blue,0,.35,0,g);
+ elec(g){ if(M(g,'elec',.8,1.1,.7)){ g.userData.bub=bubbles(g,0,.9,0); g.userData.tank=tankGauge(g,.3,-.1); return; }
+  box(.42,.48,.6,MAT.white,-.2,0,0,g); cyl(.13,.75,MAT.steel,.2,0,-.15,g); cyl(.13,.75,MAT.white,.2,0,.17,g); box(.3,.05,.05,MAT.blue,0,.35,0,g);
   g.userData.bub=bubbles(g,-.2,.5,0); g.userData.tank=tankGauge(g,-.2,.3); },
- moxie(g){ box(.7,.5,.7,MAT.gold,0,0,0,g); box(.5,.12,.5,MAT.dark,0,.5,0,g); g.userData.hot=box(.2,.05,.2,glow(0xff7a2a),0,.62,0,g); },
+ moxie(g){ if(M(g,'moxie',.8,.8,.9,0,0,Math.PI/2)){ g.userData.hot=box(.12,.04,.12,glow(0xff7a2a),0,.62,0,g); g.userData.shake=g.children[0]; g.userData.tank=tankGauge(g,.35,0); return; }
+  box(.7,.5,.7,MAT.gold,0,0,0,g); box(.5,.12,.5,MAT.dark,0,.5,0,g); g.userData.hot=box(.2,.05,.2,glow(0xff7a2a),0,.62,0,g); },
  mof(g){ box(.86,.18,.62,MAT.dark,0,0,0,g); for(let i=0;i<8;i++){ const f=box(.02,.28,.58,MAT.charMetal,-.36+i*.1,.16,0,g); f.rotation.z=.35; } g.userData.tank=tankGauge(g,0,.32); },
- drill(g){ const top=new THREE.Vector3(0,1.7,0);
+ drill(g){ if(M(g,'drill',.8,1.4,.8)){ g.userData.shake=g.children[0]; g.userData.tank=tankGauge(g,.4,.1); return; }
+  const top=new THREE.Vector3(0,1.7,0);
   for(const [x,z] of [[-.4,-.35],[.42,-.3],[0,.45]]){ const a=new THREE.Vector3(x,0,z), m=a.clone().add(top).multiplyScalar(.5), l=a.distanceTo(top);
    const leg=mesh(new THREE.CylinderGeometry(.03,.03,l,8),MAT.steel,m.x,m.y,m.z,g); leg.lookAt(top); leg.rotateX(Math.PI/2); }
   const bit=new THREE.Group(); g.add(bit); cyl(.04,1.6,MAT.grey,0,0,0,bit); box(.28,.3,.28,MAT.orange,0,.9,0,bit); cyl(.2,.06,MAT.dark,0,0,0,g);
   g.userData.drill=bit; g.userData.tank=tankGauge(g,.45,.25); },
- green(g){ cyl(.98,.14,MAT.grey,0,0,0,g,40); const beds=new THREE.Group(); g.add(beds);
+ green(g){ cyl(.98,.14,MAT.grey,0,0,0,g,40);
+  if(models.bld?.planter && models.bld?.crop){ const crops=[], fruits=[], tint=[];
+   for(const z of [-.44,0,.44]){ const pl=M(g,'planter',1.25,.26,.4,0,z); pl.position.y=.14;
+    const row=new THREE.Group(); row.position.set(0,.38,z); g.add(row); crops.push(row);
+    for(const dz of [-.08,.08]){ const c=models.bld.crop.clone(true); c.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); tint.push(o.material); } }); if(dz>0) c.rotation.y=Math.PI; const f=fit(c,1.15,0,.3); f.position.z=dz; row.add(f); }
+    for(let j=0;j<7;j++){ const f=mesh(new THREE.SphereGeometry(.035,14,10), std([0xd23a22,0xe08a1c,0xd8c040][(j+z*10|0)&1?0:1],.45), -.5+j*.17, .47, z+((j&1)?.05:-.05), g); f.visible=false; fruits.push(f); } }
+   const dome = mesh(new THREE.SphereGeometry(.96,48,24,0,Math.PI*2,0,Math.PI/2), MAT.glass, 0,.14,0,g); dome.castShadow=false;
+   for(let i=0;i<4;i++){ const r=mesh(new THREE.TorusGeometry(.96,.012,6,48,Math.PI), MAT.steel, 0,.14,0,g); r.rotation.y=i*Math.PI/4; }
+   g.userData.crops=crops; g.userData.fruits=fruits; g.userData.tint=tint; return; }
+  const beds=new THREE.Group(); g.add(beds);
   g.userData.pms=[]; for(let i=-1;i<=1;i++){ box(1.5,.12,.32,MAT.white,0,.14,i*.48,beds); const pm=std(0x3c8f3a,.85); g.userData.pms.push(pm);
    for(let j=0;j<7;j++){ const s=mesh(new THREE.SphereGeometry(.09+((i+j)&1)*.03,8,6),pm,-.6+j*.2,.32,i*.48,beds); s.scale.y=.8; } }
   const dome = mesh(new THREE.SphereGeometry(.96,40,20,0,Math.PI*2,0,Math.PI/2), MAT.glass, 0,.14,0,g); dome.castShadow=false;
   for(let i=0;i<4;i++){ const r=mesh(new THREE.TorusGeometry(.96,.012,6,40,Math.PI), MAT.steel, 0,.14,0,g); r.rotation.y=i*Math.PI/4; }
   g.userData.grow = beds; },
  algae(g){ box(.8,.08,.4,MAT.grey,0,0,0,g); for(let i=0;i<3;i++){ cyl(.1,.68,MAT.algae,-.25+i*.25,.08,0,g); cyl(.11,.04,MAT.steel,-.25+i*.25,.76,0,g); } g.userData.bub=bubbles(g,0,.2,0,0x9ff07a); },
- cdra(g){ box(.76,.68,.6,MAT.white,0,0,0,g); for(let i=0;i<3;i++) box(.15,.22,.02,MAT.dark,-.22+i*.22,.32,.3,g); cyl(.05,.3,MAT.steel,.25,.68,-.1,g);
+ cdra(g){ if(M(g,'cdra',.82,.7,.62)){ g.userData.puff=true; return; }
+  box(.76,.68,.6,MAT.white,0,0,0,g); for(let i=0;i<3;i++) box(.15,.22,.02,MAT.dark,-.22+i*.22,.32,.3,g); cyl(.05,.3,MAT.steel,.25,.68,-.1,g);
   g.userData.puff=true; },
 };
 const DB = {
@@ -561,10 +582,12 @@ const dust = new THREE.Points(dustG, new THREE.PointsMaterial({color:0xd8a070,si
 
 // ---------- Sincronizzazione con lo stato ----------
 const objs = new Map(); // chiave -> {o, sig}
+// barra di avanzamento: il riempimento parte dal bordo sinistro della barra vuota, sullo schermo (il centro dello sprite si sposta, non lo sprite)
 function bar(){ const g=new THREE.Group();
- const bg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x111111,depthTest:false})); bg.scale.set(.9,.08,1);
- const fg=new THREE.Sprite(new THREE.SpriteMaterial({color:0xe8823a,depthTest:false})); fg.center.set(0,.5); fg.position.x=-.45; fg.scale.set(.9,.08,1);
- bg.renderOrder=fg.renderOrder=10; g.add(bg,fg); g.userData.fg=fg; return g; }
+ const bg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x111111,depthTest:false,transparent:true,opacity:.85})); bg.scale.set(.96,.1,1);
+ const fg=new THREE.Sprite(new THREE.SpriteMaterial({color:0xe8823a,depthTest:false})); fg.scale.set(.001,.06,1);
+ bg.renderOrder=10; fg.renderOrder=11; g.add(bg,fg); g.userData.fg=fg; return g; }
+function setBar(fg,p){ p=Math.max(.002,Math.min(1,p)); fg.scale.x=.9*p; fg.center.set(.5/p,.5); }
 function makeBld(b){
  const D=DEF[b.t], w=D.w||1, d=D.d||1, g=new THREE.Group();
  const cx=b.x+w/2, cz=b.y+d/2; g.position.set(cx,hAt(cx,cz),cz);
@@ -591,12 +614,15 @@ function sync(s){
  for(const b of s.bld){ const k='b'+b.id, sig=b.st; seen.add(k); let e=objs.get(k);
   if(!e || e.sig!==sig){ if(e) scene.remove(e.o); e={o:makeBld(b),sig}; objs.set(k,e); scene.add(e.o); }
   const u=e.o.userData;
-  if(b.st==='build'){ const q=s.q.find(q=>q.id===b.id && q.k==='build'), p=q?q.p/q.h:0; u.bar.scale.x=.9*Math.max(.001,p); u.core.scale.y=.05+p*.6; }
+  if(b.st==='build'){ const q=s.q.find(q=>q.id===b.id && q.k==='build'), p=q?q.p/q.h:0; setBar(u.bar,p); u.core.scale.y=.05+p*.6; }
   else { if(u.red) u.red.visible = DEF[b.t].kw>0 && b.pw===false && (Date.now()/400|0)%2===0;
    if(u.hot) u.hot.visible = !!b.pw; if(u.led) u.led.visible = (Date.now()/900|0)%3>0;
    if(u.grow){ const cyc=cropCyc(), f=Math.min(1,(b.g||0)/cyc), k=.25+.75*f, rp=b.ready?1+.08*Math.sin(performance.now()/180):1; u.grow.children.forEach(c=>{ if(c.geometry.type==='SphereGeometry') c.scale.set(k*rp,k*.8*rp,k*rp); });
     u.pms.forEach((m,i)=>m.color.setHex(b.ready ? [0xd8a032,0xc0482c,0x9fc03a][i] : 0x3c8f3a)); }
+   if(u.crops){ const f=Math.min(1,(b.g||0)/cropCyc()), k=.15+.85*f, rp=b.ready?1+.05*Math.sin(performance.now()/200):1;
+    u.crops.forEach(r=>r.scale.set(.85+.15*k, 2.1*k*rp, 1.2+.6*k)); u.fruits.forEach(x=>x.visible=!!b.ready); u.tint.forEach(m=>m.color.setHex(b.ready?0xd8e070:0xffffff)); }
    const run = b.pw && (DEF[b.t].kw===0 || b.pw), t=performance.now()/1000, O=OUT[b.t];
+   if(u.shake){ u.shake.position.x = b.pw ? Math.sin(t*47)*.006 : 0; u.shake.position.z = b.pw ? Math.cos(t*39)*.004 : 0; }
    if(u.spin && b.pw) u.spin.rotation.y += .25;
    if(u.spinZ && b.pw) u.spinZ.rotation.z += .08;
    if(u.drill){ if(b.pw){ u.drill.rotation.y += .3; u.drill.position.y = -.06*(1+Math.sin(t*9))/2; } }
