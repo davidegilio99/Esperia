@@ -1,0 +1,14 @@
+{
+  "package_id": "com.esperiagame.marte",
+  "edition": "202601",
+  "name": "Esperia",
+  "version": "1.0.0",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [],
+  "supported_languages": [
+    "it",
+    "en"
+  ],
+  "min_app_version": "2.5.0"
+}

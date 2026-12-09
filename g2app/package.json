@@ -1,0 +1,17 @@
+{
+  "name": "esperia-g2",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node prepare.mjs && vite build",
+    "pack": "npm run build && evenhub pack app.json dist -o esperia.ehpk"
+  },
+  "dependencies": {
+    "@evenrealities/even_hub_sdk": "^0.0.16"
+  },
+  "devDependencies": {
+    "@evenrealities/evenhub-cli": "^0.3.1",
+    "vite": "^5.4.0"
+  }
+}

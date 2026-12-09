@@ -1,10 +1,14 @@
 {
-  // Configurazione per Cloudflare (Workers con file statici).
-  // Serve solo se Cloudflare esegue "npx wrangler deploy": il gioco non ha build.
+  // Configurazione per Cloudflare Workers: file statici del gioco + piccola API per gli occhiali Even G2 (worker.js).
   "name": "esperia",
+  "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "kv_namespaces": [
+    { "binding": "G2", "id": "352be86eeeb348aa863235fae4e70c1d" }
+  ]
 }

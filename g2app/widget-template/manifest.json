@@ -1,0 +1,28 @@
+{
+  "layout": "layout.json",
+  "config": {
+    "code": { "type": "string", "source": { "localStorage": "esperiaCode" }, "required": true }
+  },
+  "interval": { "seconds": 60 },
+  "data": {
+    "interval": 60,
+    "endpoint": "",
+    "request": {
+      "method": "GET",
+      "url": "",
+      "query": { "code": { "from": "config.code" } }
+    },
+    "responseMap": { "card": "$.card", "exp": "$.exp" }
+  },
+  "defaultData": {
+    "config": { "code": "ABC234" },
+    "response": {
+      "card": "ESPERIA  Sol 4 14:20\nSalute 92%  Morale 71%\nAcqua 12,3 L  Cibo 38\nO2 8,4 kg  Tuta 5,2 h\nPronti: acqua, serra\nRaccogli: serra\nagg. adesso",
+      "exp": "ESPERIA  Sol 4 14:20   Salute 92%  Morale 71%\nAcqua 12,3 L  Cibo 38  O2 8,4 kg  En. 14/20\nDa raccogliere: acqua, serra\nIn arrivo: ossigeno tra 3 min\nCondensatore   ━━━━━━━━ 100%\nAstronauta: Raccogli: serra\nAggiornato adesso"
+    }
+  },
+  "bindings": {
+    "card": { "from": "data.card" },
+    "exp": { "from": "data.exp" }
+  }
+}

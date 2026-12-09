@@ -31,6 +31,11 @@ In alternativa, da terminale: `npx wrangler deploy`.
 
 Il file `_headers` imposta la cache per modelli, texture e librerie.
 
+## Prototipo e occhiali
+
+- `/prototipo/` è la versione guidata del gioco (ramo `prototipo-guidato`); si aggiorna con `tools/sync-prototipo.sh`.
+- `worker.js` serve i file e una piccola API per gli occhiali Even Realities G2 (dati in Cloudflare KV, binding `G2`). L'app per gli occhiali è in `g2app/`.
+
 ## Salvataggi
 
 La partita è salvata nel browser (`localStorage`). Quando il gioco è aperto come artifact su claude.ai, il salvataggio si sincronizza anche con l'account Claude; sul sito pubblicato questa funzione non c'è e il salvataggio resta sul dispositivo.

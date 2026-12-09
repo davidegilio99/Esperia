@@ -5,3 +5,6 @@ release
 wrangler.jsonc
 .assetsignore
 .gitignore
+worker.js
+tools
+g2app

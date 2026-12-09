@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Esperia</title>
+<style>
+ body{margin:0;font:15px/1.45 system-ui,-apple-system,sans-serif;background:#140a06;color:#e6e0da;padding:20px}
+ h1{font-size:22px;margin:0 0 4px}p{color:#b9aea4;margin:6px 0 14px}
+ input{font:700 26px/1.2 ui-monospace,monospace;letter-spacing:.25em;text-transform:uppercase;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #6b4a33;background:#22150e;color:#f0a060}
+ button{margin-top:10px;width:100%;padding:12px;border-radius:10px;border:0;background:#e8823a;color:#fff;font:600 16px system-ui}
+ pre{white-space:pre-wrap;background:#0d1210;color:#7fe0a0;border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,monospace;min-height:60px}
+ small{color:#8c8178}
+</style>
+</head>
+<body>
+<h1>Esperia</h1>
+<p>Lo stato della tua base su Marte negli occhiali. Nel gioco apri <b>Menu → Impostazioni → Occhiali Even G2</b>, premi «Collega gli occhiali» e scrivi qui il codice.</p>
+<input id="code" maxlength="6" placeholder="ABC234" autocomplete="off" autocapitalize="characters">
+<button id="save">Salva codice</button>
+<p id="msg"></p>
+<p><b>Anteprima</b> <small>(come appare negli occhiali)</small></p>
+<pre id="prev">—</pre>
+<p><small>Per vederlo sempre: aggiungi il widget <b>Esperia</b> alla Dashboard degli occhiali.</small></p>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
