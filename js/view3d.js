@@ -161,7 +161,7 @@ async function loadModels(){
  const DK={panel:'power_box_01',crate:'metal_tool_chest',seeds:'medical_box',tank:'propane_tank',water:'industrial_pastic_container',batt:'utility_box_02'};
  const dm = await Promise.all(Object.values(DK).map(n=>get('models/deb_'+n+'.glb')));
  const BK={cond:'exterior_aircon_unit',battery:'utility_box_01',cdra:'vintage_spacecraft_instrument',recy:'Barrel_02',elec:'portable_welding_cart',moxie:'old_military_compressor',drill:'old_drill_press',planter:'planter_box_01',crop:'nettle_plant'};
- const CK={bed:'vintage_day_bed',pillow:'throw_pillows_01',drawers:'drawer_cabinet',shelf:'steel_frame_shelves_01',desk:'metal_office_desk',tv:'television_02',radio:'vintage_radio_transceiver',stool:'metal_stool_01',micro:'vintage_microwave',tank:'small_lpg_tank'};
+ const CK={bed:'vintage_day_bed',pillow:'throw_pillows_01',drawers:'drawer_cabinet',shelf:'steel_frame_shelves_01',cockpit:'apollo_cm_interior',micro:'vintage_microwave',tank:'small_lpg_tank'};
  const [bm, cm] = await Promise.all([Promise.all(Object.values(BK).map(n=>get('models/bld_'+n+'.glb'))), Promise.all(Object.values(CK).map(n=>get('models/cab_'+n+'.glb')))]);
  models.cab={}; Object.keys(CK).forEach((k,i)=>{ const m=cm[i]; if(!m) return; m.traverse(o=>{ if(o.isMesh){ o.castShadow=false; o.receiveShadow=true; } }); models.cab[k]=m; });
  models.bld={}; Object.keys(BK).forEach((k,i)=>{ const m=bm[i]; if(!m) return; m.traverse(o=>{ if(o.isMesh){ o.castShadow=o.receiveShadow=true; if(k!=='crop') o.material=dusty(o.material.clone(), .25); } }); models.bld[k]=m; });
@@ -382,12 +382,12 @@ function buildWreck(){
 // ===== Cabina in sezione: quando l'astronauta è dentro (o tocchi la cabina) lo scafo si taglia e si vede l'interno =====
 const cabin = { mats:[], g:null, F:null, on:false, plane:new THREE.Plane(new THREE.Vector3(0,-1,0), 0), CUT:1.24, FL:.74 };
 function buildCabin(F){
- const g=new THREE.Group(); g.visible=false; F.add(g); cabin.g=g; cabin.F=F; const fl=cabin.FL, x0=(SHIP.cut-SHIP.xmF)*SHIP.k+.3, x1=1.35;
+ const g=new THREE.Group(); g.visible=false; F.add(g); cabin.g=g; cabin.F=F; const fl=cabin.FL, x0=(SHIP.cut-SHIP.xmF)*SHIP.k+.3, x1=1.35, xe=models.cab?.cockpit ? x1-1.2 : x1;
  const wall=std(0xc9c4ba,.7,.15), dark=std(0x4a4f57,.6,.4), soft=std(0x3f6e9e,.9), foam=std(0x5a4636,.95);
- box(x1-x0,.04,1.66,std(0x8c8a86,.8,.3),(x0+x1)/2,fl-.04,0,g);                               // pavimento
- for(let x=x0+.2;x<x1;x+=.42) box(.02,.005,1.6,dark,x,fl,0,g);                                // giunture
- box(x1-x0,.5,.05,wall,(x0+x1)/2,fl,-.82,g); box(x1-x0,.12,.05,wall,(x0+x1)/2,fl,.82,g);     // parete lontana intera, quella verso di te tagliata bassa
- box(.05,.5,1.66,wall,x1,fl,0,g);
+ box(xe-x0,.04,1.66,std(0x8c8a86,.8,.3),(x0+xe)/2,fl-.04,0,g);                               // pavimento
+ for(let x=x0+.2;x<xe;x+=.42) box(.02,.005,1.6,dark,x,fl,0,g);                                // giunture
+ box(xe-x0,.5,.05,wall,(x0+xe)/2,fl,-.82,g); box(xe-x0,.12,.05,wall,(x0+xe)/2,fl,.82,g);     // parete lontana intera, quella verso di te tagliata bassa
+ if(xe===x1) box(.05,.5,1.66,wall,x1,fl,0,g);
  const CM=(k,w,h,d,x,z,ry=0,y=fl,p=g)=>{ const m=models.cab?.[k]; if(!m) return null; const c=m.clone(true); c.rotation.y=ry; const o=fit(c,w,h,d); o.position.set(x,y,z); p.add(o); return o; };
  // zona notte: branda contro la parete lontana (cuscini con la cuccetta imbottita)
  const bunk=new THREE.Group(); g.add(bunk); bunk.position.set(x0+.62,0,-.5);
@@ -397,20 +397,21 @@ function buildCabin(F){
  cabin.head=mesh(new THREE.SphereGeometry(.085,12,10),std(0xe9e6e0,.4,.2),-.3,fl+.25,0,bunk); cabin.head.visible=false;
  // dispensa e magazzino: cassettiera con microonde, scaffali in acciaio
  CM('drawers',.36,.3,.2,x0+1.28,-.68); CM('micro',.24,0,.16,x0+1.28,-.68,0,fl+.3);
- CM('shelf',.4,.46,.16,x0+1.78,-.7); CM('shelf',.4,.46,.16,x0+2.24,-.7);
+ CM('shelf',.4,.46,.16,x0+1.62,-.7); CM('shelf',.4,.46,.16,x0+2.04,-.7);
  // bombole di ossigeno vicino alla paratia
  for(const z of [.25,.5]) CM('tank',.16,.3,.16,x0+.2,z);
  // postazione verso il muso: scrivania, monitor, radio, sgabello
- CM('desk',.4,.3,.8,x1-.38,0,Math.PI/2); CM('tv',.2,0,.28,x1-.36,-.16,-Math.PI/2,fl+.3); CM('radio',.15,0,.24,x1-.38,.2,-Math.PI/2,fl+.3);
- CM('stool',.16,.22,.16,x1-.78,.05);
+ // cabina di pilotaggio nel muso: l'interno vero del modulo di comando dell'Apollo 11 (scansione Smithsonian, CC0)
+ if(models.cab?.cockpit){ const c=models.cab.cockpit.clone(true); c.rotation.y=-Math.PI/2; const o=fit(c,1.25,0,1.3); const hh=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).y;
+  o.position.set(x1-.62, cabin.CUT-.55*hh, 0); g.add(o); }
  cabin.scr=[];
  // pannelli fonoassorbenti
  cabin.foam=new THREE.Group(); g.add(cabin.foam); for(let i=0;i<6;i++) box(.3,.26,.03,foam,x0+.25+i*.42,fl+.2,-.79,cabin.foam); box(.03,.26,.9,foam,x0+.03,fl+.2,-.3,cabin.foam);
  // luce
  cabin.lamp=mesh(new THREE.SphereGeometry(.05,10,8),new THREE.MeshBasicMaterial({color:0xffffff}),x0+1.3,cabin.CUT-.12,0,g);
  cabin.light=new THREE.PointLight(0xdce8ff,0,3.2,1.4); cabin.light.position.set(x0+1.3,cabin.CUT-.2,0); g.add(cabin.light);
- cabin.astroAt=new THREE.Vector3(x1-.95,fl,.3); cabin.astroLook=new THREE.Vector3(x1,fl,.15);
- g.traverse(o=>{ if(o.isMesh){ o.castShadow=false; o.receiveShadow=true; } });
+ cabin.astroAt=new THREE.Vector3(x1-1.55,fl,.45); cabin.astroLook=new THREE.Vector3(x1,fl,.15);
+ g.traverse(o=>{ if(o.isMesh){ o.castShadow=false; o.receiveShadow=true; for(const m of [].concat(o.material)){ m.clippingPlanes=[cabin.plane]; m.side=THREE.DoubleSide; } } });
 }
 function updCabin(s, night){ if(!cabin.g) return;
  const want = !!(s.inside || (typeof sel!=='undefined' && sel && sel.k==='hab'));
