@@ -196,7 +196,7 @@ function setBubble(b, g, on, ch, col){ let sp=bubbleSpr.get(b.id);
  const D=DEF[b.t], hgt=(D.w||1)>1?1.75:1.35, t=performance.now()/1000;
  sp.position.set(g.position.x, g.position.y+hgt+Math.sin(t*3+b.id)*.06, g.position.z); sp.scale.setScalar(.62*(1+.06*Math.sin(t*6))); sp.visible=true; }
 V.pickBubble = (sx,sy) => { let best=null, bd=40; const v=new THREE.Vector3();
- for(const [id,sp] of bubbleSpr){ if(!sp.visible) continue; v.copy(sp.position).project(cam); const px=(v.x+1)/2*innerWidth, py=(1-v.y)/2*innerHeight, d=Math.hypot(px-sx,py-sy); if(d<bd){ bd=d; best=id; } } return best; };
+ for(const [id,sp] of bubbleSpr){ if(!sp.visible) continue; v.copy(sp.position).project(cam); const px=(v.x+1)/2*VW(), py=(1-v.y)/2*VH(), d=Math.hypot(px-sx,py-sy); if(d<bd){ bd=d; best=id; } } return best; };
 // testo che sale e svanisce: "+2 L", "+6 razioni"
 const floats=[];
 V.floatText = (x,y,txt,col='#7fd0ff') => { const c=document.createElement('canvas'); let k=c.getContext('2d'); k.font='bold 40px system-ui,sans-serif'; const W=Math.ceil(k.measureText(txt).width+24); c.width=W; c.height=64; k=c.getContext('2d');
@@ -689,19 +689,19 @@ function sync(s){
 
 // ---------- API ----------
 let lastWH='';
-function resize(){ const w=innerWidth, h=innerHeight; if(w+'x'+h===lastWH) return; lastWH=w+'x'+h; renderer.setSize(w,h,false); cv.style.width=w+'px'; cv.style.height=h+'px';
+function resize(){ const w=VW(), h=VH(); if(w+'x'+h===lastWH) return; lastWH=w+'x'+h; renderer.setSize(w,h,false); cv.style.width=w+'px'; cv.style.height=h+'px';
  composer.setSize(w,h); composer.setPixelRatio(Math.min(2, devicePixelRatio||1)); const a=w/h; cam.left=-viewH*a/2; cam.right=viewH*a/2; cam.top=viewH/2; cam.bottom=-viewH/2; cam.updateProjectionMatrix(); }
-addEventListener('resize', resize);
+addEventListener('resize', resize); V.resize = resize;
 // iPhone: dopo una rotazione le misure arrivano in ritardo, si ricontrolla un paio di volte
 addEventListener('orientationchange', () => { setTimeout(resize, 150); setTimeout(resize, 600); });
 window.visualViewport?.addEventListener('resize', resize);
 new ResizeObserver(() => resize()).observe(document.documentElement);
 const ray=new THREE.Raycaster(), plane=new THREE.Plane(new THREE.Vector3(0,1,0),0), tmp=new THREE.Vector3();
 function placeCam(){ cam.position.copy(target).add(OFF); cam.lookAt(target); cam.updateMatrixWorld(); }
-V.pickShip = (sx,sy) => { placeCam(); ray.setFromCamera(new THREE.Vector2(sx/innerWidth*2-1, -(sy/innerHeight)*2+1), cam);
+V.pickShip = (sx,sy) => { placeCam(); ray.setFromCamera(new THREE.Vector2(sx/VW()*2-1, -(sy/VH())*2+1), cam);
  let best=null; for(const w of wreckParts){ const h=ray.intersectObject(w.g,true)[0]; if(h && (!best||h.distance<best.d)) best={d:h.distance,k:w.k}; } return best?.k||null; };
-V.pick = (sx,sy) => { placeCam(); ray.setFromCamera(new THREE.Vector2(sx/innerWidth*2-1, -(sy/innerHeight)*2+1), cam); return ray.ray.intersectPlane(plane,tmp) ? {x:tmp.x, y:tmp.z} : {x:-1,y:-1}; };
-V.pan = (dx,dy) => { const upp = viewH/cam.zoom/innerHeight; target.x += (-dx - dy*2)*upp/Math.SQRT2; target.z += (dx - dy*2)*upp/Math.SQRT2;
+V.pick = (sx,sy) => { placeCam(); ray.setFromCamera(new THREE.Vector2(sx/VW()*2-1, -(sy/VH())*2+1), cam); return ray.ray.intersectPlane(plane,tmp) ? {x:tmp.x, y:tmp.z} : {x:-1,y:-1}; };
+V.pan = (dx,dy) => { const upp = viewH/cam.zoom/VH(); target.x += (-dx - dy*2)*upp/Math.SQRT2; target.z += (dx - dy*2)*upp/Math.SQRT2;
  target.x=Math.max(-5,Math.min(48,target.x)); target.z=Math.max(-5,Math.min(48,target.z)); };
 V.zoomAt = (sx,sy,f) => { const a=V.pick(sx,sy); cam.zoom=Math.max(.45,Math.min(3,cam.zoom*f)); cam.updateProjectionMatrix(); const b=V.pick(sx,sy); target.x+=a.x-b.x; target.z+=a.y-b.y; };
 V.getZoom = () => cam.zoom;
